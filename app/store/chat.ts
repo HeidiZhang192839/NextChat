@@ -336,16 +336,24 @@ export const useChatStore = createPersistStore(
     }
 
     const methods = {
-      forkSession() {
+      // with untilMessageId, only copy messages up to and including that one
+      forkSession(untilMessageId?: string) {
         // 获取当前会话
         const currentSession = get().currentSession();
         if (!currentSession) return;
+
+        let messages = currentSession.messages;
+        if (untilMessageId) {
+          const index = messages.findIndex((m) => m.id === untilMessageId);
+          if (index < 0) return;
+          messages = messages.slice(0, index + 1);
+        }
 
         const newSession = createEmptySession();
 
         newSession.topic = currentSession.topic;
         // 深拷贝消息
-        newSession.messages = currentSession.messages.map((msg) => ({
+        newSession.messages = messages.map((msg) => ({
           ...msg,
           id: nanoid(), // 生成新的消息 ID
         }));

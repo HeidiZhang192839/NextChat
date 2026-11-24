@@ -74,6 +74,8 @@ const cn = {
       Pin: "固定",
       PinToastContent: "已将 1 条对话固定至预设提示词",
       PinToastAction: "查看",
+      Branch: "分支",
+      BranchToast: "已从此处分支为新对话",
       Delete: "删除",
       Edit: "编辑",
       FullScreen: "全屏",

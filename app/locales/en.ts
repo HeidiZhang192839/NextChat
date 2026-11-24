@@ -77,6 +77,8 @@ const en: LocaleType = {
       Pin: "Pin",
       PinToastContent: "Pinned 1 messages to contextual prompts",
       PinToastAction: "View",
+      Branch: "Branch",
+      BranchToast: "Branched into a new chat",
       Delete: "Delete",
       Edit: "Edit",
       FullScreen: "FullScreen",

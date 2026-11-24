@@ -30,6 +30,7 @@ import BreakIcon from "../icons/break.svg";
 import SettingsIcon from "../icons/chat-settings.svg";
 import DeleteIcon from "../icons/clear.svg";
 import PinIcon from "../icons/pin.svg";
+import BranchIcon from "../icons/branch.svg";
 import ConfirmIcon from "../icons/confirm.svg";
 import CloseIcon from "../icons/close.svg";
 import CancelIcon from "../icons/cancel.svg";
@@ -1925,6 +1926,16 @@ function _Chat() {
                                         text={Locale.Chat.Actions.Pin}
                                         icon={<PinIcon />}
                                         onClick={() => onPinMessage(message)}
+                                      />
+                                      <ChatAction
+                                        text={Locale.Chat.Actions.Branch}
+                                        icon={<BranchIcon />}
+                                        onClick={() => {
+                                          chatStore.forkSession(message.id);
+                                          showToast(
+                                            Locale.Chat.Actions.BranchToast,
+                                          );
+                                        }}
                                       />
                                       <ChatAction
                                         text={Locale.Chat.Actions.Copy}
