@@ -1039,6 +1039,7 @@ export function Settings() {
             subTitle={Locale.Settings.DescribeModel.SubTitle}
           >
             <Select
+              className={styles["select-describe-model"]}
               aria-label={Locale.Settings.DescribeModel.Title}
               value={
                 config.describeModel

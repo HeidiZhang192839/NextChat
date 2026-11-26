@@ -3,6 +3,21 @@
   overflow: auto;
 }
 
+@media screen and (max-width: 600px) {
+  .select-describe-model {
+    width: 40%;
+    flex-shrink: 0;
+    min-width: 0;
+
+    select {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
 .avatar {
   cursor: pointer;
   position: relative;
