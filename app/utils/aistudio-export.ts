@@ -5,6 +5,7 @@ import type { ChatSession } from "../store/chat";
 type AIStudioChunk = {
   text: string;
   role: "user" | "model";
+  tokenCount: number;
   createTime?: string;
   isThought?: true;
   finishReason?: "STOP";
@@ -32,6 +33,14 @@ function extractText(content: RequestMessage["content"]): string {
 }
 
 function splitThinking(text: string) {
+  const tagged = text.match(/^\s*<think>([\s\S]*?)<\/think>\s*([\s\S]*)$/i);
+  if (tagged) {
+    return {
+      thoughtText: tagged[1].trim(),
+      replyText: tagged[2].trim(),
+    };
+  }
+
   if (!text.startsWith("> ")) return { thoughtText: "", replyText: text };
   const lines = text.split(/\r?\n/);
   let end = 0;
@@ -81,13 +90,21 @@ export function toAIStudioDocument(session: ChatSession) {
       ? {}
       : { createTime: date.toISOString() };
     if (message.role === "user") {
-      if (text.trim()) chunks.push({ text, role: "user", ...time });
+      if (text.trim()) {
+        chunks.push({
+          text,
+          role: "user",
+          tokenCount: Math.max(1, Math.ceil(text.length / 4)),
+          ...time,
+        });
+      }
     } else if (message.role === "assistant") {
       const { thoughtText, replyText } = splitThinking(text);
       if (thoughtText.trim()) {
         chunks.push({
           text: thoughtText,
           role: "model",
+          tokenCount: Math.max(1, Math.ceil(thoughtText.length / 4)),
           isThought: true,
           parts: [{ text: thoughtText, thought: true }],
           ...time,
@@ -97,6 +114,7 @@ export function toAIStudioDocument(session: ChatSession) {
         chunks.push({
           text: replyText,
           role: "model",
+          tokenCount: Math.max(1, Math.ceil(replyText.length / 4)),
           finishReason: "STOP",
           parts: [{ text: replyText }],
           ...time,
@@ -108,9 +126,14 @@ export function toAIStudioDocument(session: ChatSession) {
   return {
     runSettings: {
       temperature: config?.temperature ?? 1.0,
-      model: model?.toLowerCase().includes("gemini")
-        ? `models/${model.split("/").pop()}`
-        : "models/gemini-4-hydrogen",
+      model: (() => {
+        const modelName = model?.split("/").pop() ?? "";
+        return /^(?:gemini-\d+(?:\.\d+)?-(?:pro|flash(?:-lite)?|ultra|nano|hydrogen|helium)(?:-(?:exp|preview|latest|\d{2}-\d{2}|\d{3}))?)$/i.test(
+          modelName,
+        )
+          ? `models/${modelName}`
+          : "models/gemini-4-hydrogen";
+      })(),
       topP: config?.top_p ?? 0.95,
       topK: 64,
       maxOutputTokens: 65536,
@@ -142,9 +165,12 @@ export function toAIStudioDocument(session: ChatSession) {
   };
 }
 
-export function buildAIStudioZip(sessions: ChatSession[]): Uint8Array | null {
-  const files: Record<string, Uint8Array> = Object.create(null);
-  let countFiles = 0;
+export function buildAIStudioFiles(
+  sessions: ChatSession[],
+): { name: string; content: string }[] {
+  const files: { name: string; content: string }[] = [];
+  const names = new Set<string>();
+
   for (const session of sessions) {
     if (session.messages.length === 0) continue;
     const doc = toAIStudioDocument(session);
@@ -156,12 +182,21 @@ export function buildAIStudioZip(sessions: ChatSession[]): Uint8Array | null {
         .slice(0, 100) || "Untitled";
     let name = base;
     let count = 2;
-    while (Object.hasOwn(files, name)) {
+    while (names.has(name)) {
       const suffix = ` (${count++})`;
       name = base.slice(0, 100 - suffix.length) + suffix;
     }
-    files[name] = strToU8(JSON.stringify(doc, null, 2));
-    countFiles++;
+    names.add(name);
+    files.push({ name, content: JSON.stringify(doc, null, 2) });
   }
-  return countFiles > 0 ? zipSync(files) : null;
+
+  return files;
+}
+
+export function buildAIStudioZip(sessions: ChatSession[]): Uint8Array | null {
+  const files: Record<string, Uint8Array> = Object.create(null);
+  for (const file of buildAIStudioFiles(sessions)) {
+    files[file.name] = strToU8(file.content);
+  }
+  return Object.keys(files).length > 0 ? zipSync(files) : null;
 }

@@ -13,7 +13,13 @@ type DriveFile = {
 
 const CLIENT_ID = "test-client";
 let files: DriveFile[];
-let requests: { method: string; url: string; auth: string }[];
+let requests: {
+  method: string;
+  url: string;
+  auth: string;
+  contentType?: string;
+  body?: string;
+}[];
 
 function respond(status: number, body: unknown = {}, location = "") {
   const text = typeof body === "string" ? body : JSON.stringify(body);
@@ -30,7 +36,13 @@ function respond(status: number, body: unknown = {}, location = "") {
 function fakeDrive(url: string, init: any = {}) {
   const method = init.method ?? "GET";
   const { pathname, searchParams, host } = new URL(url);
-  requests.push({ method, url, auth: init.headers.Authorization });
+  requests.push({
+    method,
+    url,
+    auth: init.headers.Authorization,
+    contentType: init.headers["Content-Type"],
+    body: init.body,
+  });
   const id = pathname.split("/").pop()!;
 
   if (host === "upload.test") {
@@ -137,6 +149,33 @@ test("saving again overwrites the same file", async () => {
 
   expect(await createClient().get("desktop")).toBe("second");
   expect(files.filter((f) => f.name === "desktop.json")).toHaveLength(1);
+});
+
+test("uploads AI Studio prompts with the native MIME type and escaped names", async () => {
+  const name = "O'Reilly\\draft";
+  await createClient().uploadAIStudioPrompt(name, "prompt-content");
+
+  const prompt = files.find((file) => file.name === name);
+  expect(prompt?.mimeType).toBe("application/vnd.google-makersuite.prompt");
+  expect(prompt?.parents).toEqual([
+    files.find((file) => file.name === "Google AI Studio")?.id,
+  ]);
+
+  const promptQuery = requests.find(
+    (request) =>
+      request.method === "GET" &&
+      decodeURIComponent(
+        new URL(request.url).searchParams.get("q") ?? "",
+      ).includes("name='O\\'Reilly\\\\draft'"),
+  );
+  expect(promptQuery).toBeDefined();
+
+  const upload = requests.find(
+    (request) =>
+      request.method === "PUT" && request.url.includes("upload.test"),
+  );
+  expect(upload?.contentType).toBe("application/vnd.google-makersuite.prompt");
+  expect(upload?.body).toBe("prompt-content");
 });
 
 test("every request is signed with the saved token", async () => {

@@ -10,11 +10,14 @@ import {
   setLocalAppState,
 } from "../utils/sync";
 import { downloadAs, downloadBinary, readFromFile } from "../utils";
-import { buildAIStudioZip } from "../utils/aistudio-export";
 import { showToast } from "../components/ui-lib";
 import Locale from "../locales";
 import { createSyncClient, ProviderType } from "../utils/cloud";
-import { deviceKey, isMobileDevice } from "../utils/cloud/gdrive";
+import {
+  createGDriveClient,
+  deviceKey,
+  isMobileDevice,
+} from "../utils/cloud/gdrive";
 
 export interface WebDavConfig {
   server: string;
@@ -75,14 +78,32 @@ export const useSyncStore = createPersistStore(
     },
 
     async exportAIStudio() {
+      const { buildAIStudioFiles, buildAIStudioZip } = await import(
+        "../utils/aistudio-export"
+      );
       const state = getLocalAppState();
+      const files = buildAIStudioFiles(state[StoreKey.Chat].sessions);
+      if (files.length === 0) {
+        showToast(Locale.Download.Failed);
+        return 0;
+      }
+
+      if (get().gdrive.clientId.trim()) {
+        const client = createGDriveClient(get());
+        for (const file of files) {
+          await client.uploadAIStudioPrompt(file.name, file.content);
+        }
+        return files.length;
+      }
+
       const data = buildAIStudioZip(state[StoreKey.Chat].sessions);
       if (!data) {
         showToast(Locale.Download.Failed);
-        return;
+        return 0;
       }
       const datePart = new Date().toISOString().replace(/[:.]/g, "_");
       await downloadBinary(data, `AIStudio-${datePart}.zip`, "application/zip");
+      return files.length;
     },
 
     async import() {

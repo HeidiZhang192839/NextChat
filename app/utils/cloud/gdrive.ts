@@ -9,6 +9,8 @@ const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const FOLDER_NAME = "NextChat";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
+const AISTUDIO_FOLDER_NAME = "Google AI Studio";
+const AISTUDIO_MIME = "application/vnd.google-makersuite.prompt";
 const TOKEN_KEY = "gdrive-token";
 
 export function isMobileDevice() {
@@ -72,6 +74,7 @@ async function getToken(clientId: string) {
 export function createGDriveClient(store: SyncStore) {
   const config = store.gdrive;
   let folder: Promise<string> | undefined;
+  let aiStudioFolder: Promise<string> | undefined;
 
   return {
     async check() {
@@ -113,11 +116,48 @@ export function createGDriveClient(store: SyncStore) {
       });
     },
 
+    async uploadAIStudioPrompt(name: string, content: string) {
+      const folderId = await this.aiStudioFolderId();
+      const escapedName = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const id =
+        (await this.find(
+          `name='${escapedName}' and '${folderId}' in parents and mimeType='${AISTUDIO_MIME}'`,
+        )) ??
+        (await this.create({
+          name,
+          parents: [folderId],
+          mimeType: AISTUDIO_MIME,
+        }));
+
+      const session = await this.request(
+        `${UPLOAD_API}/${id}?uploadType=resumable`,
+        { method: "PATCH" },
+      );
+      await this.request(session.headers.get("Location")!, {
+        method: "PUT",
+        headers: { "Content-Type": AISTUDIO_MIME },
+        body: content,
+      });
+    },
+
     folderId() {
       return (folder ??= this.find(
         `name='${FOLDER_NAME}' and mimeType='${FOLDER_MIME}'`,
       ).then(
         (id) => id ?? this.create({ name: FOLDER_NAME, mimeType: FOLDER_MIME }),
+      ));
+    },
+
+    aiStudioFolderId() {
+      return (aiStudioFolder ??= this.find(
+        `name='${AISTUDIO_FOLDER_NAME}' and mimeType='${FOLDER_MIME}'`,
+      ).then(
+        (id) =>
+          id ??
+          this.create({
+            name: AISTUDIO_FOLDER_NAME,
+            mimeType: FOLDER_MIME,
+          }),
       ));
     },
 

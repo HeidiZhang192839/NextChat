@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { unzipSync, strFromU8 } from "fflate";
 import {
+  buildAIStudioFiles,
   buildAIStudioZip,
   toAIStudioDocument,
 } from "../app/utils/aistudio-export";
@@ -37,10 +38,16 @@ describe("AI Studio export", () => {
       text: "Mask rules\n\nSession rules\n\nRemember this",
     });
     expect(doc.chunkedPrompt.chunks).toEqual([
-      { text: "Hello", role: "user", createTime: "2026-12-02T00:00:01.000Z" },
+      {
+        text: "Hello",
+        role: "user",
+        tokenCount: 2,
+        createTime: "2026-12-02T00:00:01.000Z",
+      },
       {
         text: "internal",
         role: "model",
+        tokenCount: 2,
         isThought: true,
         parts: [{ text: "internal", thought: true }],
         createTime: "2026-12-02T00:00:02.000Z",
@@ -48,6 +55,7 @@ describe("AI Studio export", () => {
       {
         text: "Answer",
         role: "model",
+        tokenCount: 2,
         finishReason: "STOP",
         parts: [{ text: "Answer" }],
         createTime: "2026-12-02T00:00:02.000Z",
@@ -89,7 +97,7 @@ describe("AI Studio export", () => {
     );
     expect(doc.runSettings.model).toBe("models/gemini-4-hydrogen");
     expect(doc.chunkedPrompt.chunks).toEqual([
-      { text: "See [图片: cat][文件: a.pdf]", role: "user" },
+      { text: "See [图片: cat][文件: a.pdf]", role: "user", tokenCount: 6 },
     ]);
   });
 
@@ -122,11 +130,13 @@ describe("AI Studio export", () => {
       {
         text: "Example Q",
         role: "user",
+        tokenCount: 3,
         createTime: "2026-12-01T00:00:00.000Z",
       },
       {
         text: "Example A",
         role: "model",
+        tokenCount: 3,
         finishReason: "STOP",
         parts: [{ text: "Example A" }],
         createTime: "2026-12-01T00:00:01.000Z",
@@ -134,8 +144,63 @@ describe("AI Studio export", () => {
       {
         text: "Real Q",
         role: "user",
+        tokenCount: 2,
         createTime: "2026-12-02T00:00:01.000Z",
       },
     ]);
+  });
+
+  test("splits tagged thinking and falls back for custom model suffixes", () => {
+    const tagged = toAIStudioDocument(
+      session({
+        mask: { modelConfig: { model: "gemini-3.1-pro" } },
+        messages: [
+          {
+            role: "assistant",
+            content: "  <ThInK> reasoned </tHiNk>  final answer  ",
+            date: "2026-12-02T00:00:00Z",
+          },
+        ],
+      }),
+    );
+    expect(tagged.chunkedPrompt.chunks).toEqual([
+      {
+        text: "reasoned",
+        role: "model",
+        tokenCount: 2,
+        isThought: true,
+        parts: [{ text: "reasoned", thought: true }],
+        createTime: "2026-12-02T00:00:00.000Z",
+      },
+      {
+        text: "final answer",
+        role: "model",
+        tokenCount: 3,
+        finishReason: "STOP",
+        parts: [{ text: "final answer" }],
+        createTime: "2026-12-02T00:00:00.000Z",
+      },
+    ]);
+
+    expect(
+      toAIStudioDocument(
+        session({
+          mask: { modelConfig: { model: "google/gemini-3.1-pro-backup" } },
+        }),
+      ).runSettings.model,
+    ).toBe("models/gemini-4-hydrogen");
+  });
+
+  test("builds reusable AI Studio files", () => {
+    const files = buildAIStudioFiles([
+      session(),
+      session(),
+      session({ topic: "Empty", messages: [] }),
+    ]);
+    expect(files.map((file) => file.name)).toEqual([
+      "Demo__chat",
+      "Demo__chat (2)",
+    ]);
+    expect(JSON.parse(files[0].content)).toHaveProperty("chunkedPrompt.chunks");
   });
 });

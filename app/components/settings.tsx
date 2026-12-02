@@ -506,7 +506,7 @@ function SyncItems() {
 
   const [showSyncConfigModal, setShowSyncConfigModal] = useState(false);
   const [cloudAction, setCloudAction] = useState<
-    "sync" | "upload" | "download" | "pullOtherDevice" | null
+    "sync" | "upload" | "download" | "pullOtherDevice" | "exportAIStudio" | null
   >(null);
   const cloudBusy = cloudAction !== null;
 
@@ -530,6 +530,25 @@ function SyncItems() {
     } catch (e) {
       showToast(fail);
       console.error(`[Sync] ${action}`, e);
+    } finally {
+      setCloudAction(null);
+    }
+  }
+
+  async function exportAIStudio() {
+    if (cloudBusy) return;
+    const uploading = syncStore.gdrive.clientId.trim().length > 0;
+    setCloudAction("exportAIStudio");
+    try {
+      const count = await syncStore.exportAIStudio();
+      if (uploading && count > 0) {
+        showToast(Locale.Settings.Sync.Upload.Success);
+      }
+    } catch (e) {
+      showToast(
+        uploading ? Locale.Settings.Sync.Upload.Fail : Locale.Download.Failed,
+      );
+      console.error("[Sync] exportAIStudio", e);
     } finally {
       setCloudAction(null);
     }
@@ -690,11 +709,16 @@ function SyncItems() {
             />
             <IconButton
               aria={Locale.Settings.Sync.LocalState + Locale.UI.ExportAIStudio}
-              icon={<UploadIcon />}
+              icon={
+                cloudAction === "exportAIStudio" ? (
+                  <LoadingIcon />
+                ) : (
+                  <UploadIcon />
+                )
+              }
               text={Locale.UI.ExportAIStudio}
-              onClick={() => {
-                syncStore.exportAIStudio();
-              }}
+              disabled={cloudBusy}
+              onClick={exportAIStudio}
             />
             <IconButton
               aria={Locale.Settings.Sync.LocalState + Locale.UI.Import}
