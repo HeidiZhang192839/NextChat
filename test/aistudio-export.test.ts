@@ -92,4 +92,50 @@ describe("AI Studio export", () => {
       { text: "See [图片: cat][文件: a.pdf]", role: "user" },
     ]);
   });
+
+  test("preserves non-system mask context and omits disabled memory prompts", () => {
+    const doc = toAIStudioDocument(
+      session({
+        memoryPrompt: "Disabled memory",
+        mask: {
+          context: [
+            { role: "system", content: "Mask rules" },
+            { role: "user", content: "Example Q", date: "2026-12-01T00:00:00Z" },
+            {
+              role: "assistant",
+              content: "Example A",
+              date: "2026-12-01T00:00:01Z",
+            },
+          ],
+          modelConfig: {
+            model: "gemini-2.5-pro",
+            sendMemory: false,
+          },
+        },
+        messages: [
+          { role: "user", content: "Real Q", date: "2026-12-02T00:00:01Z" },
+        ],
+      }),
+    );
+    expect(doc.systemInstruction).toEqual({ text: "Mask rules" });
+    expect(doc.chunkedPrompt.chunks).toEqual([
+      {
+        text: "Example Q",
+        role: "user",
+        createTime: "2026-12-01T00:00:00.000Z",
+      },
+      {
+        text: "Example A",
+        role: "model",
+        finishReason: "STOP",
+        parts: [{ text: "Example A" }],
+        createTime: "2026-12-01T00:00:01.000Z",
+      },
+      {
+        text: "Real Q",
+        role: "user",
+        createTime: "2026-12-02T00:00:01.000Z",
+      },
+    ]);
+  });
 });

@@ -58,15 +58,22 @@ function splitThinking(text: string) {
 export function toAIStudioDocument(session: ChatSession) {
   const config = session.mask?.modelConfig;
   const model = config?.model;
-  const systemText = [...(session.mask?.context ?? []), ...session.messages]
+  const maskContext = session.mask?.context ?? [];
+  const clearContextIndex = session.clearContextIndex ?? -1;
+  const includeMemory =
+    config?.sendMemory !== false &&
+    Boolean(session.memoryPrompt?.trim()) &&
+    (session.lastSummarizeIndex === undefined ||
+      session.lastSummarizeIndex > clearContextIndex);
+  const systemText = [...maskContext, ...session.messages]
     .filter((message) => message.role === "system")
     .map((message) => extractText(message.content))
-    .concat(session.memoryPrompt ?? "")
+    .concat(includeMemory ? session.memoryPrompt : "")
     .filter((text) => text.trim().length > 0)
     .join("\n\n");
   const chunks: AIStudioChunk[] = [];
 
-  for (const message of session.messages) {
+  for (const message of [...maskContext, ...session.messages]) {
     if (message.role === "system" || message.isError === true) continue;
     const text = extractText(message.content);
     const date = new Date(message.date);
@@ -139,6 +146,7 @@ export function buildAIStudioZip(sessions: ChatSession[]): Uint8Array | null {
   const files: Record<string, Uint8Array> = Object.create(null);
   let countFiles = 0;
   for (const session of sessions) {
+    if (session.messages.length === 0) continue;
     const doc = toAIStudioDocument(session);
     if (doc.chunkedPrompt.chunks.length === 0) continue;
     const base =
