@@ -98,6 +98,33 @@ export async function downloadAs(text: string, filename: string) {
   }
 }
 
+export async function downloadBinary(
+  data: Uint8Array,
+  filename: string,
+  mimeType = "application/octet-stream",
+) {
+  if (window.__TAURI__) {
+    const path = await window.__TAURI__.dialog.save({ defaultPath: filename });
+    if (path === null) return;
+    try {
+      await window.__TAURI__.fs.writeBinaryFile(path, data);
+      showToast(Locale.Download.Success);
+    } catch (error) {
+      showToast(Locale.Download.Failed);
+    }
+  } else {
+    const url = URL.createObjectURL(new Blob([data], { type: mimeType }));
+    const element = document.createElement("a");
+    element.href = url;
+    element.download = filename;
+    element.style.display = "none";
+    document.body.appendChild(element);
+    element.click();
+    element.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 export function readFromFile() {
   return new Promise<string>((res, rej) => {
     const fileInput = document.createElement("input");

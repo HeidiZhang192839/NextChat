@@ -944,6 +944,7 @@ const en: LocaleType = {
     Create: "Create",
     Edit: "Edit",
     Export: "Export",
+    ExportAIStudio: "Export to AI Studio",
     Import: "Import",
     Sync: "Sync",
     Config: "Config",

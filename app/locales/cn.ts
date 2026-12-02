@@ -930,6 +930,7 @@ const cn = {
     Create: "新建",
     Edit: "编辑",
     Export: "导出",
+    ExportAIStudio: "导出为AIStudio存档",
     Import: "导入",
     Sync: "同步",
     Config: "配置",

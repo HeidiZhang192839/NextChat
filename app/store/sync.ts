@@ -9,7 +9,8 @@ import {
   MergeStates,
   setLocalAppState,
 } from "../utils/sync";
-import { downloadAs, readFromFile } from "../utils";
+import { downloadAs, downloadBinary, readFromFile } from "../utils";
+import { buildAIStudioZip } from "../utils/aistudio-export";
 import { showToast } from "../components/ui-lib";
 import Locale from "../locales";
 import { createSyncClient, ProviderType } from "../utils/cloud";
@@ -71,6 +72,17 @@ export const useSyncStore = createPersistStore(
 
       const fileName = `Backup-${datePart}.json`;
       downloadAs(JSON.stringify(state), fileName);
+    },
+
+    async exportAIStudio() {
+      const state = getLocalAppState();
+      const data = buildAIStudioZip(state[StoreKey.Chat].sessions);
+      if (!data) {
+        showToast(Locale.Download.Failed);
+        return;
+      }
+      const datePart = new Date().toISOString().replace(/[:.]/g, "_");
+      await downloadBinary(data, `AIStudio-${datePart}.zip`, "application/zip");
     },
 
     async import() {

@@ -689,6 +689,14 @@ function SyncItems() {
               }}
             />
             <IconButton
+              aria={Locale.Settings.Sync.LocalState + Locale.UI.ExportAIStudio}
+              icon={<UploadIcon />}
+              text={Locale.UI.ExportAIStudio}
+              onClick={() => {
+                syncStore.exportAIStudio();
+              }}
+            />
+            <IconButton
               aria={Locale.Settings.Sync.LocalState + Locale.UI.Import}
               icon={<DownloadIcon />}
               text={Locale.UI.Import}
