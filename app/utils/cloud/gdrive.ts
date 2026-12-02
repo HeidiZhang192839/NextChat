@@ -3,8 +3,15 @@ import { SyncStore } from "@/app/store/sync";
 export type GDriveConfig = SyncStore["gdrive"];
 export type GDriveClient = ReturnType<typeof createGDriveClient>;
 
+export interface GoogleAccount {
+  email: string;
+  displayName?: string;
+}
+
 const API = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
+const ABOUT_API =
+  "https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)";
 // only lets the app touch the files it created itself
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const FOLDER_NAME = "NextChat";
@@ -39,9 +46,13 @@ export function loadGoogleSignIn() {
   }));
 }
 
-async function getToken(clientId: string) {
+async function getToken(clientId: string, prompt: "" | "select_account" = "") {
   const cached = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? "{}");
-  if (cached.clientId === clientId && cached.expire > Date.now()) {
+  if (
+    prompt === "" &&
+    cached.clientId === clientId &&
+    cached.expire > Date.now()
+  ) {
     return cached.token as string;
   }
 
@@ -54,7 +65,7 @@ async function getToken(clientId: string) {
         callback: resolve,
         error_callback: reject,
       })
-      .requestAccessToken({ prompt: "" });
+      .requestAccessToken({ prompt });
   });
   if (!res.access_token) {
     throw new Error(`[GDrive] sign-in failed: ${res.error}`);
@@ -69,6 +80,68 @@ async function getToken(clientId: string) {
     }),
   );
   return res.access_token as string;
+}
+
+async function fetchGoogleAccount(
+  token: string,
+): Promise<GoogleAccount | null> {
+  const res = await fetch(ABOUT_API, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    localStorage.removeItem(TOKEN_KEY);
+    return null;
+  }
+  if (!res.ok) return null;
+
+  const { user } = (await res.json()) as {
+    user?: { emailAddress?: string; displayName?: string };
+  };
+  return user?.emailAddress
+    ? { email: user.emailAddress, displayName: user.displayName }
+    : null;
+}
+
+export async function loadGoogleAccount(
+  clientId: string,
+): Promise<GoogleAccount | null> {
+  const cached = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? "{}");
+  if (cached.clientId !== clientId || !(cached.expire > Date.now()))
+    return null;
+  if (cached.email) {
+    return { email: cached.email, displayName: cached.displayName };
+  }
+
+  const account = await fetchGoogleAccount(cached.token);
+  if (!account) return null;
+  localStorage.setItem(
+    TOKEN_KEY,
+    JSON.stringify({
+      ...cached,
+      email: account.email,
+      displayName: account.displayName,
+    }),
+  );
+  return account;
+}
+
+export async function switchGoogleAccount(
+  clientId: string,
+): Promise<GoogleAccount | null> {
+  const token = await getToken(clientId, "select_account");
+  const account = await fetchGoogleAccount(token);
+  if (!account) return null;
+
+  const cached = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? "{}");
+  localStorage.setItem(
+    TOKEN_KEY,
+    JSON.stringify({
+      ...cached,
+      email: account.email,
+      displayName: account.displayName,
+    }),
+  );
+  return account;
 }
 
 export function createGDriveClient(store: SyncStore) {

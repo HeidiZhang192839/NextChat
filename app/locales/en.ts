@@ -264,6 +264,15 @@ const en: LocaleType = {
       NotSyncYet: "Not sync yet",
       Success: "Sync Success",
       Fail: "Sync Fail",
+      GoogleAccount: {
+        Title: "Google Account",
+        SignedIn: (email: string) => `Signed in as ${email}`,
+        NotSignedIn: "Not signed in",
+        Switch: "Switch Account",
+        SignIn: "Sign In",
+        Switched: (email: string) => `Switched to ${email}`,
+        SwitchFailed: "Failed to switch Google account",
+      },
 
       Upload: {
         Title: "Upload to Cloud",

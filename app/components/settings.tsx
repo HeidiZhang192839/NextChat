@@ -68,7 +68,13 @@ import { useSyncStore } from "../store/sync";
 import { nanoid } from "nanoid";
 import { useMaskStore } from "../store/mask";
 import { ProviderType } from "../utils/cloud";
-import { isMobileDevice, loadGoogleSignIn } from "../utils/cloud/gdrive";
+import {
+  GoogleAccount,
+  isMobileDevice,
+  loadGoogleAccount,
+  loadGoogleSignIn,
+  switchGoogleAccount,
+} from "../utils/cloud/gdrive";
 import { TTSConfigList } from "./tts-config";
 import { RealtimeConfigList } from "./realtime-chat/realtime-config";
 import { ChannelConfigModal } from "./channel-config";
@@ -497,6 +503,8 @@ function SyncConfigModal(props: { onClose?: () => void }) {
 
 function SyncItems() {
   const syncStore = useSyncStore();
+  const googleClientId = syncStore.gdrive.clientId.trim();
+  const hasGoogleClientId = googleClientId.length > 0;
   const chatStore = useChatStore();
   const promptStore = usePromptStore();
   const maskStore = useMaskStore();
@@ -506,12 +514,47 @@ function SyncItems() {
 
   const [showSyncConfigModal, setShowSyncConfigModal] = useState(false);
   const [cloudAction, setCloudAction] = useState<
-    "sync" | "upload" | "download" | "pullOtherDevice" | "exportAIStudio" | null
+    | "sync"
+    | "upload"
+    | "download"
+    | "pullOtherDevice"
+    | "exportAIStudio"
+    | "switchGoogleAccount"
+    | null
   >(null);
   const cloudBusy = cloudAction !== null;
+  const [googleAccount, setGoogleAccount] = useState<GoogleAccount | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let stale = false;
+    setGoogleAccount(null);
+    if (hasGoogleClientId) {
+      loadGoogleAccount(googleClientId)
+        .then((account) => {
+          if (!stale) setGoogleAccount(account);
+        })
+        .catch((e) => {
+          if (!stale) console.error("[Sync] loadGoogleAccount", e);
+        });
+    }
+    return () => {
+      stale = true;
+    };
+  }, [googleClientId, hasGoogleClientId]);
+
+  async function refreshGoogleAccount() {
+    if (!hasGoogleClientId) return;
+    try {
+      setGoogleAccount(await loadGoogleAccount(googleClientId));
+    } catch (e) {
+      console.error("[Sync] loadGoogleAccount", e);
+    }
+  }
 
   async function runCloudAction(
-    action: NonNullable<typeof cloudAction>,
+    action: Exclude<NonNullable<typeof cloudAction>, "switchGoogleAccount">,
     success = Locale.Settings.Sync.Success,
     fail = Locale.Settings.Sync.Fail,
     empty = Locale.Settings.Sync.Download.Empty,
@@ -527,6 +570,7 @@ function SyncItems() {
       }
       const found = await syncStore[action]();
       showToast(found === false ? empty : success);
+      await refreshGoogleAccount();
     } catch (e) {
       showToast(fail);
       console.error(`[Sync] ${action}`, e);
@@ -544,6 +588,7 @@ function SyncItems() {
       if (uploading && count > 0) {
         showToast(Locale.Settings.Sync.Upload.Success);
       }
+      await refreshGoogleAccount();
     } catch (e) {
       showToast(
         uploading ? Locale.Settings.Sync.Upload.Fail : Locale.Download.Failed,
@@ -554,11 +599,28 @@ function SyncItems() {
     }
   }
 
+  async function handleSwitchGoogleAccount() {
+    if (cloudBusy || !hasGoogleClientId) return;
+    setCloudAction("switchGoogleAccount");
+    try {
+      const account = await switchGoogleAccount(googleClientId);
+      setGoogleAccount(account);
+      if (account) {
+        showToast(Locale.Settings.Sync.GoogleAccount.Switched(account.email));
+      }
+    } catch (e) {
+      showToast(Locale.Settings.Sync.GoogleAccount.SwitchFailed);
+      console.error("[Sync] switchGoogleAccount", e);
+    } finally {
+      setCloudAction(null);
+    }
+  }
+
   const useGoogleDrive =
     couldSync && syncStore.provider === ProviderType.GoogleDrive;
   useEffect(() => {
-    if (useGoogleDrive) loadGoogleSignIn().catch(() => {});
-  }, [useGoogleDrive]);
+    if (hasGoogleClientId) loadGoogleSignIn().catch(() => {});
+  }, [hasGoogleClientId]);
 
   const deviceBackup = useGoogleDrive
     ? isMobileDevice()
@@ -690,6 +752,36 @@ function SyncItems() {
                   Locale.Settings.Sync.PullOther.Empty,
                 )
               }
+            />
+          </ListItem>
+        )}
+
+        {hasGoogleClientId && (
+          <ListItem
+            title={Locale.Settings.Sync.GoogleAccount.Title}
+            subTitle={
+              googleAccount
+                ? Locale.Settings.Sync.GoogleAccount.SignedIn(
+                    googleAccount.email,
+                  )
+                : Locale.Settings.Sync.GoogleAccount.NotSignedIn
+            }
+          >
+            <IconButton
+              icon={
+                cloudAction === "switchGoogleAccount" ? (
+                  <LoadingIcon />
+                ) : (
+                  <ResetIcon />
+                )
+              }
+              text={
+                googleAccount
+                  ? Locale.Settings.Sync.GoogleAccount.Switch
+                  : Locale.Settings.Sync.GoogleAccount.SignIn
+              }
+              disabled={cloudBusy}
+              onClick={handleSwitchGoogleAccount}
             />
           </ListItem>
         )}

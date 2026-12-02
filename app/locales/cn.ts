@@ -259,6 +259,15 @@ const cn = {
       NotSyncYet: "还没有进行过同步",
       Success: "同步成功",
       Fail: "同步失败",
+      GoogleAccount: {
+        Title: "Google 账号",
+        SignedIn: (email: string) => `当前登录：${email}`,
+        NotSignedIn: "未登录",
+        Switch: "切换账号",
+        SignIn: "登录",
+        Switched: (email: string) => `已切换为 ${email}`,
+        SwitchFailed: "切换 Google 账号失败",
+      },
 
       Upload: {
         Title: "上传到云端",

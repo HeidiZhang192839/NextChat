@@ -1,5 +1,10 @@
 import { jest } from "@jest/globals";
-import { createGDriveClient, deviceKey } from "../app/utils/cloud/gdrive";
+import {
+  createGDriveClient,
+  deviceKey,
+  loadGoogleAccount,
+  switchGoogleAccount,
+} from "../app/utils/cloud/gdrive";
 import { StoreKey } from "../app/constant";
 import { ProviderType } from "../app/utils/cloud";
 
@@ -13,6 +18,7 @@ type DriveFile = {
 
 const CLIENT_ID = "test-client";
 let files: DriveFile[];
+let googleUser: { displayName?: string; emailAddress?: string };
 let requests: {
   method: string;
   url: string;
@@ -52,6 +58,9 @@ function fakeDrive(url: string, init: any = {}) {
   if (pathname.startsWith("/upload/")) {
     return respond(200, {}, `https://upload.test/${id}`);
   }
+  if (pathname === "/drive/v3/about") {
+    return respond(200, { user: googleUser });
+  }
   if (method === "POST") {
     const file = { ...JSON.parse(init.body), id: `id-${files.length}` };
     files.push({ ...file, content: "" });
@@ -78,6 +87,10 @@ function createClient() {
 beforeEach(() => {
   files = [];
   requests = [];
+  googleUser = {
+    displayName: "Test User",
+    emailAddress: "test@example.com",
+  };
   // the app also loads its own files (masks, plugins, prompts) on startup,
   // those are left unanswered
   (global as any).fetch = jest.fn((url: string, init: any) =>
@@ -94,6 +107,36 @@ beforeEach(() => {
     }),
   );
 });
+
+function mockGoogleTokenClient(
+  requestAccessToken: (
+    prompt: string,
+    callback: any,
+    errorCallback: any,
+  ) => void,
+) {
+  (window as any).google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: jest.fn((options: any) => ({
+          requestAccessToken: ({ prompt }: { prompt: string }) =>
+            requestAccessToken(
+              prompt,
+              options.callback,
+              options.error_callback,
+            ),
+        })),
+      },
+    },
+  };
+}
+
+function loadSignInScriptOnAppend() {
+  jest.spyOn(document.head, "appendChild").mockImplementation((node: Node) => {
+    queueMicrotask(() => node.dispatchEvent(new Event("load")));
+    return node;
+  });
+}
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -183,6 +226,77 @@ test("every request is signed with the saved token", async () => {
 
   expect(requests.length).toBeGreaterThan(0);
   expect(requests.every((r) => r.auth === "Bearer token-1")).toBe(true);
+});
+
+test("Google account loads from Drive and is cached", async () => {
+  const account = await loadGoogleAccount(CLIENT_ID);
+
+  expect(account).toEqual({
+    email: "test@example.com",
+    displayName: "Test User",
+  });
+  expect(
+    requests.filter((request) => request.url.includes("/about?")),
+  ).toHaveLength(1);
+  expect(requests[0].auth).toBe("Bearer token-1");
+  expect(JSON.parse(localStorage.getItem("gdrive-token")!).email).toBe(
+    "test@example.com",
+  );
+
+  expect(await loadGoogleAccount(CLIENT_ID)).toEqual(account);
+  expect(
+    requests.filter((request) => request.url.includes("/about?")),
+  ).toHaveLength(1);
+});
+
+test("Google account switch requests account selection and caches the new account", async () => {
+  loadSignInScriptOnAppend();
+  const requestAccessToken = jest.fn((prompt: string, callback: any) =>
+    callback({ access_token: "token-2", expires_in: 3600 }),
+  );
+  mockGoogleTokenClient(requestAccessToken);
+  googleUser = {
+    displayName: "New User",
+    emailAddress: "new@example.com",
+  };
+
+  const account = await switchGoogleAccount(CLIENT_ID);
+
+  expect(requestAccessToken).toHaveBeenCalledWith(
+    "select_account",
+    expect.any(Function),
+    expect.any(Function),
+  );
+  expect(requests[0].auth).toBe("Bearer token-2");
+  expect(account).toEqual({
+    email: "new@example.com",
+    displayName: "New User",
+  });
+  expect(JSON.parse(localStorage.getItem("gdrive-token")!)).toMatchObject({
+    clientId: CLIENT_ID,
+    token: "token-2",
+    email: "new@example.com",
+    displayName: "New User",
+  });
+});
+
+test("a cancelled Google account switch keeps the current token and account", async () => {
+  const original = {
+    clientId: CLIENT_ID,
+    token: "token-1",
+    expire: Date.now() + 60_000,
+    email: "current@example.com",
+    displayName: "Current User",
+  };
+  localStorage.setItem("gdrive-token", JSON.stringify(original));
+  mockGoogleTokenClient((_prompt, _callback, errorCallback) => {
+    errorCallback({ error: "popup_closed" });
+  });
+
+  await expect(switchGoogleAccount(CLIENT_ID)).rejects.toEqual({
+    error: "popup_closed",
+  });
+  expect(JSON.parse(localStorage.getItem("gdrive-token")!)).toEqual(original);
 });
 
 test("a rejected token is forgotten so the next sync signs in again", async () => {
