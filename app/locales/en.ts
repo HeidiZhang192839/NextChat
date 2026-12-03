@@ -245,6 +245,14 @@ const en: LocaleType = {
     },
     SendKey: "Send Key",
     Theme: "Theme",
+    Background: {
+      Title: "Custom Background",
+      SubTitle: "Upload a local image as the chat background",
+      Upload: "Upload",
+      Change: "Change",
+      Clear: "Clear",
+      InvalidFile: "Please select a valid image file",
+    },
     TightBorder: "Tight Border",
     SendPreviewBubble: {
       Title: "Send Preview Bubble",

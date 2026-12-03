@@ -32,6 +32,25 @@
   z-index: 1;
 }
 
+.bg-upload-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.bg-preview-thumb {
+  width: 48px;
+  height: 32px;
+  border-radius: 8px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  flex-shrink: 0;
+}
+
 .edit-prompt-modal {
   display: flex;
   flex-direction: column;

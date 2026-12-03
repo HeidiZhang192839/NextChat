@@ -129,6 +129,7 @@ export function useDragSideBar() {
   return {
     onDragStart,
     shouldNarrow,
+    toggleSideBar,
   };
 }
 
@@ -171,8 +172,11 @@ export function SideBarHeader(props: {
   logo?: React.ReactNode;
   children?: React.ReactNode;
   shouldNarrow?: boolean;
+  onToggleSideBar?: () => void;
 }) {
-  const { title, subTitle, logo, children, shouldNarrow } = props;
+  const { title, subTitle, logo, children, shouldNarrow, onToggleSideBar } =
+    props;
+  const toggleTitle = shouldNarrow ? Locale.Chat.Expand : Locale.Chat.Collapse;
   return (
     <Fragment>
       <div
@@ -181,13 +185,42 @@ export function SideBarHeader(props: {
         })}
         data-tauri-drag-region
       >
-        <div className={styles["sidebar-title-container"]}>
-          <div className={styles["sidebar-title"]} data-tauri-drag-region>
-            {title}
+        {!shouldNarrow && (
+          <div className={styles["sidebar-title-container"]}>
+            <div className={styles["sidebar-title"]} data-tauri-drag-region>
+              {title}
+            </div>
+            <div className={styles["sidebar-sub-title"]}>{subTitle}</div>
           </div>
-          <div className={styles["sidebar-sub-title"]}>{subTitle}</div>
-        </div>
-        <div className={clsx(styles["sidebar-logo"], "no-dark")}>{logo}</div>
+        )}
+        {logo && (
+          <div className={clsx(styles["sidebar-logo"], "no-dark")}>{logo}</div>
+        )}
+        {onToggleSideBar && (
+          <button
+            type="button"
+            className={clsx(styles["sidebar-toggle-btn"], "no-dark")}
+            onClick={onToggleSideBar}
+            title={toggleTitle}
+            aria-label={toggleTitle}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+              <path d={shouldNarrow ? "m13 9 3 3-3 3" : "m16 9-3 3 3 3"} />
+            </svg>
+          </button>
+        )}
       </div>
       {children}
     </Fragment>
@@ -222,7 +255,7 @@ export function SideBarTail(props: {
 
 export function SideBar(props: { className?: string }) {
   useHotKey();
-  const { onDragStart, shouldNarrow } = useDragSideBar();
+  const { onDragStart, shouldNarrow, toggleSideBar } = useDragSideBar();
   const [showDiscoverySelector, setshowDiscoverySelector] = useState(false);
   const navigate = useNavigate();
   const config = useAppConfig();
@@ -245,7 +278,11 @@ export function SideBar(props: { className?: string }) {
       shouldNarrow={shouldNarrow}
       {...props}
     >
-      <SideBarHeader title="NextChat" shouldNarrow={shouldNarrow}>
+      <SideBarHeader
+        title="NextChat"
+        shouldNarrow={shouldNarrow}
+        onToggleSideBar={toggleSideBar}
+      >
         <div className={styles["sidebar-new-chat"]}>
           <IconButton
             icon={<AddIcon />}
@@ -304,6 +341,7 @@ export function SideBar(props: { className?: string }) {
         </Link>
         {showDiscoverySelector && (
           <Selector
+            title={Locale.Discovery.Name}
             items={[
               ...DISCOVERY.map((item) => {
                 return {

@@ -29,11 +29,14 @@
   }
 
   &:hover:not([disabled]) {
-    background-color: var(--hover-color);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur-jelly);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), 0 4px 12px rgba(0, 0, 0, 0.06);
   }
 
   &:active:not([disabled]) {
-    background-color: var(--surface-highest);
+    background: var(--glass-bg-menu);
   }
 
   &.primary {

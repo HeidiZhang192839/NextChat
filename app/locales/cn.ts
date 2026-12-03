@@ -241,6 +241,14 @@ const cn = {
     },
     SendKey: "发送键",
     Theme: "主题",
+    Background: {
+      Title: "自定义背景",
+      SubTitle: "上传本地图片作为聊天背景（自动压缩以节省空间）",
+      Upload: "上传背景",
+      Change: "更换",
+      Clear: "清除",
+      InvalidFile: "请选择有效的图片文件",
+    },
     TightBorder: "无边框模式",
     SendPreviewBubble: {
       Title: "预览气泡",

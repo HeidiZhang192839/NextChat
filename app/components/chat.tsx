@@ -851,8 +851,11 @@ export function ChatActions(props: {
       <div className={styles["chat-input-toolbar-left"]}>
         <button
           type="button"
-          className={clsx(styles["capsule-icon-btn"], "no-dark")}
-          title={Locale.Chat.InputActions.UploadFile}
+          className={clsx(styles["capsule-icon-btn"], {
+            "no-dark": !props.uploading,
+            [styles["capsule-plus-open"]]: showPlusMenu,
+          })}
+          title="More actions"
           aria-label="More actions"
           onClick={() => setShowPlusMenu(true)}
         >
@@ -880,7 +883,9 @@ export function ChatActions(props: {
       <div className={styles["chat-input-toolbar-right"]}>
         <button
           type="button"
-          className={clsx(styles["capsule-pill-btn"], "no-dark")}
+          className={clsx(styles["capsule-pill-btn"], "no-dark", {
+            [styles["capsule-chevron-open"]]: showModelSelector,
+          })}
           onClick={() => setShowModelSelector(true)}
           title={currentModelName}
         >
@@ -930,6 +935,9 @@ export function ChatActions(props: {
 
       {showModelSelector && (
         <Selector
+          title={Locale.Settings.Channel.Modal.ModelTab}
+          searchable
+          searchPlaceholder={Locale.Settings.Channel.Models.Search}
           defaultSelectedValue={`${currentModel}@${currentProviderName}`}
           items={models.map((m) => ({
             title: `${m.displayName}${
@@ -965,6 +973,7 @@ export function ChatActions(props: {
 
       {showSizeSelector && (
         <Selector
+          title="Image size"
           defaultSelectedValue={currentSize}
           items={modelSizes.map((m) => ({
             title: m,
@@ -984,6 +993,7 @@ export function ChatActions(props: {
 
       {showQualitySelector && (
         <Selector
+          title="Image quality"
           defaultSelectedValue={currentQuality}
           items={modelQualities.map((m) => ({
             title: m,
@@ -1003,6 +1013,7 @@ export function ChatActions(props: {
 
       {showStyleSelector && (
         <Selector
+          title={Locale.SdPanel.ImageStyle}
           defaultSelectedValue={currentStyle}
           items={dalle3Styles.map((m) => ({
             title: m,
@@ -1022,6 +1033,7 @@ export function ChatActions(props: {
 
       {showPluginSelector && (
         <Selector
+          title={Locale.Chat.InputActions.Tools}
           multiple
           defaultSelectedValue={chatStore.currentSession().mask?.plugin}
           items={[
@@ -1923,10 +1935,52 @@ function _Chat() {
   }, [messages, chatStore, navigate, session]);
 
   const [showChatSidePanel, setShowChatSidePanel] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const dragCounterRef = useRef(0);
+
+  const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    dragCounterRef.current += 1;
+    setIsDraggingFile(true);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) {
+      setIsDraggingFile(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    dragCounterRef.current = 0;
+    setIsDraggingFile(false);
+    const { images, documents } = filterAttachable(
+      Array.from(e.dataTransfer.files),
+    );
+    if (images.length > 0 || documents.length > 0) {
+      addAttachments(images, documents);
+    }
+  };
 
   return (
     <>
-      <div className={styles.chat} key={session.id}>
+      <div
+        className={styles.chat}
+        key={session.id}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         <div className="window-header" data-tauri-drag-region>
           {isMobileScreen && (
             <div className="window-actions">
@@ -2328,28 +2382,43 @@ function _Chat() {
               </div>
             </div>
 
-            {!hitBottom && (
-              <div className={styles["scroll-to-bottom-wrap"]}>
-                <button
-                  type="button"
-                  className={styles["scroll-to-bottom-btn"]}
-                  onClick={scrollToBottom}
-                  title={Locale.Chat.InputActions.ToBottom}
-                  aria-label={Locale.Chat.InputActions.ToBottom}
-                >
-                  <BottomIcon />
-                </button>
-              </div>
-            )}
-
             <div className={styles["chat-input-panel"]}>
               <div className={styles["chat-input-panel-wrap"]}>
+                {!hitBottom && (
+                  <div className={styles["scroll-to-bottom-wrap"]}>
+                    <button
+                      type="button"
+                      className={styles["scroll-to-bottom-btn"]}
+                      onClick={scrollToBottom}
+                      title={Locale.Chat.InputActions.ToBottom}
+                      aria-label={Locale.Chat.InputActions.ToBottom}
+                    >
+                      <BottomIcon />
+                    </button>
+                  </div>
+                )}
+
                 <PromptHints
                   prompts={promptHints}
                   onPromptSelect={onPromptSelect}
                 />
 
-                <div className={styles["chat-input-capsule"]}>
+                <div
+                  className={clsx(styles["chat-input-capsule"], {
+                    [styles["chat-input-capsule-dragging"]]: isDraggingFile,
+                  })}
+                  onMouseMove={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    e.currentTarget.style.setProperty(
+                      "--mx",
+                      `${e.clientX - rect.left}px`,
+                    );
+                    e.currentTarget.style.setProperty(
+                      "--my",
+                      `${e.clientY - rect.top}px`,
+                    );
+                  }}
+                >
                   {(attachImages.length != 0 || attachFiles.length != 0) && (
                     <div className={styles["attach-images"]}>
                       {attachImages.map((image, index) => {

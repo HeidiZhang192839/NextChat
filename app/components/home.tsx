@@ -30,6 +30,7 @@ import clsx from "clsx";
 import { initializeMcpSystem, isMcpEnabled } from "../mcp/actions";
 import { useModelCapsTesting } from "../utils/model-caps";
 import { showApiPageError } from "./api-page-modal";
+import { LiquidGlassFilter } from "./liquid-glass-filter";
 
 export function Loading(props: { noLogo?: boolean }) {
   return (
@@ -218,13 +219,23 @@ function Screen() {
     );
   };
 
+  const hasCustomBg = Boolean(config.backgroundImage);
+
   return (
     <div
       className={clsx(styles.container, {
         [styles["tight-container"]]: shouldTightBorder,
         [styles["rtl-screen"]]: getLang() === "ar",
+        [styles["has-custom-bg"]]: hasCustomBg,
+        "has-custom-bg": hasCustomBg,
       })}
+      style={
+        hasCustomBg
+          ? { backgroundImage: `url(${config.backgroundImage})` }
+          : undefined
+      }
     >
+      <LiquidGlassFilter />
       {renderContent()}
     </div>
   );

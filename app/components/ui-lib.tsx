@@ -12,6 +12,7 @@ import MinIcon from "../icons/min.svg";
 
 import Locale from "../locales";
 
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import React, {
   CSSProperties,
@@ -478,6 +479,9 @@ export function showImageModal(
 }
 
 export function Selector<T>(props: {
+  title?: string;
+  searchable?: boolean;
+  searchPlaceholder?: string;
   items: Array<{
     title: string;
     subTitle?: string;
@@ -496,6 +500,26 @@ export function Selector<T>(props: {
       ? [props.defaultSelectedValue]
       : [],
   );
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const filteredItems = props.searchable
+    ? props.items.filter(
+        (item) =>
+          item.title.toLowerCase().includes(query) ||
+          item.subTitle?.toLowerCase().includes(query),
+      )
+    : props.items;
+
+  const { onClose } = props;
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose?.();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   const handleSelection = (e: MouseEvent, value: T) => {
     if (props.multiple) {
@@ -512,48 +536,83 @@ export function Selector<T>(props: {
     }
   };
 
-  return (
+  const content = (
     <div className={styles["selector"]} onClick={() => props.onClose?.()}>
       <div className={styles["selector-content"]}>
-        <List>
-          {props.items.map((item, i) => {
-            const selected = selectedValues.includes(item.value);
-            return (
-              <ListItem
-                className={clsx(styles["selector-item"], {
-                  [styles["selector-item-disabled"]]: item.disable,
+        <div
+          className={styles["selector-panel"]}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {(props.title || props.searchable) && (
+            <div className={styles["selector-header"]}>
+              {props.title && (
+                <div className={styles["selector-title"]}>{props.title}</div>
+              )}
+              {props.searchable && (
+                <input
+                  type="text"
+                  className={styles["selector-search-input"]}
+                  placeholder={props.searchPlaceholder}
+                  aria-label={props.searchPlaceholder ?? props.title}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              )}
+            </div>
+          )}
+          <div className={styles["selector-list"]}>
+            {filteredItems.length === 0 ? (
+              <div className={styles["selector-empty"]}>
+                {Locale.SearchChat.Page.NoResult}
+              </div>
+            ) : (
+              <List>
+                {filteredItems.map((item, i) => {
+                  const selected = selectedValues.includes(item.value);
+                  return (
+                    <ListItem
+                      className={clsx(styles["selector-item"], {
+                        [styles["selector-item-disabled"]]: item.disable,
+                        [styles["selector-item-selected"]]: selected,
+                      })}
+                      key={i}
+                      title={item.title}
+                      subTitle={item.subTitle}
+                      icon={<Avatar model={item.value as string} />}
+                      onClick={(e) => {
+                        if (item.disable) {
+                          e.stopPropagation();
+                        } else {
+                          handleSelection(e, item.value);
+                        }
+                      }}
+                    >
+                      {selected ? (
+                        <div
+                          style={{
+                            height: 10,
+                            width: 10,
+                            backgroundColor: "var(--primary)",
+                            borderRadius: 10,
+                          }}
+                        ></div>
+                      ) : (
+                        <></>
+                      )}
+                    </ListItem>
+                  );
                 })}
-                key={i}
-                title={item.title}
-                subTitle={item.subTitle}
-                icon={<Avatar model={item.value as string} />}
-                onClick={(e) => {
-                  if (item.disable) {
-                    e.stopPropagation();
-                  } else {
-                    handleSelection(e, item.value);
-                  }
-                }}
-              >
-                {selected ? (
-                  <div
-                    style={{
-                      height: 10,
-                      width: 10,
-                      backgroundColor: "var(--primary)",
-                      borderRadius: 10,
-                    }}
-                  ></div>
-                ) : (
-                  <></>
-                )}
-              </ListItem>
-            );
-          })}
-        </List>
+              </List>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(content, document.body)
+    : content;
 }
 export interface ActionMenuItem {
   key: string;
@@ -580,7 +639,7 @@ export function ActionMenu(props: {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  return (
+  const menu = (
     <div
       className={styles["action-menu-mask"]}
       onClick={(e) => {
@@ -629,6 +688,10 @@ export function ActionMenu(props: {
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(menu, document.body)
+    : menu;
 }
 
 export function FullScreen(props: any) {

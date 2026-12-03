@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 
 import styles from "./settings.module.scss";
 
@@ -898,6 +898,45 @@ export function Settings() {
   const customCount = promptStore.getUserPrompts().length ?? 0;
   const [shouldShowPromptModal, setShowPromptModal] = useState(false);
   const [shouldShowChannelModal, setShowChannelModal] = useState(false);
+  const bgFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleBackgroundUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast(Locale.Settings.Background.InvalidFile);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1920;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, width, height);
+        const webp = canvas.toDataURL("image/webp", 0.84);
+        const dataUrl = webp.startsWith("data:image/webp")
+          ? webp
+          : canvas.toDataURL("image/jpeg", 0.84);
+        updateConfig((config) => {
+          config.backgroundImage = dataUrl;
+        });
+      };
+      img.onerror = () => showToast(Locale.Settings.Background.InvalidFile);
+      img.src = String(reader.result || "");
+    };
+    reader.onerror = () => showToast(Locale.Settings.Background.InvalidFile);
+    reader.readAsDataURL(file);
+  };
 
   const showUsage = accessStore.isAuthorized();
   useEffect(() => {
@@ -1067,6 +1106,47 @@ export function Settings() {
                 </option>
               ))}
             </Select>
+          </ListItem>
+
+          <ListItem
+            title={Locale.Settings.Background.Title}
+            subTitle={Locale.Settings.Background.SubTitle}
+          >
+            <div className={styles["bg-upload-controls"]}>
+              <input
+                ref={bgFileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={handleBackgroundUpload}
+              />
+              {config.backgroundImage && (
+                <div
+                  className={styles["bg-preview-thumb"]}
+                  style={{ backgroundImage: `url(${config.backgroundImage})` }}
+                />
+              )}
+              <IconButton
+                icon={<UploadIcon />}
+                text={
+                  config.backgroundImage
+                    ? Locale.Settings.Background.Change
+                    : Locale.Settings.Background.Upload
+                }
+                onClick={() => bgFileInputRef.current?.click()}
+              />
+              {config.backgroundImage && (
+                <IconButton
+                  icon={<ClearIcon />}
+                  text={Locale.Settings.Background.Clear}
+                  onClick={() =>
+                    updateConfig((config) => {
+                      config.backgroundImage = "";
+                    })
+                  }
+                />
+              )}
+            </div>
           </ListItem>
 
           <ListItem title={Locale.Settings.Lang.Name}>

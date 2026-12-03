@@ -17,10 +17,42 @@
   @include container();
 }
 
+.has-custom-bg {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--custom-bg-scrim);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .window-content {
+    background-color: transparent;
+  }
+
+  .sidebar {
+    background: var(--glass-bg-menu);
+    backdrop-filter: var(--glass-blur-jelly);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+}
+
 .sidebar-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.4);
+  background-color: rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 999;
   animation: fade-in 0.2s ease;
 }
@@ -41,10 +73,11 @@
   box-sizing: border-box;
   padding: 12px;
   background-color: var(--second);
+  border-right: 1px solid var(--glass-border-subtle);
   display: flex;
   flex-direction: column;
   position: relative;
-  transition: width ease 0.12s;
+  transition: width 0.24s var(--jelly-spring);
 
   .sidebar-new-chat {
     margin-bottom: 16px;
@@ -58,14 +91,35 @@
       justify-content: flex-start;
       padding: 0 18px 0 14px;
       border-radius: 999px;
-      background-color: var(--surface-high);
-      color: var(--text-secondary);
+      background: var(--glass-bg);
+      backdrop-filter: var(--glass-blur-jelly);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-highlight), 0 6px 18px rgba(0, 0, 0, 0.07);
+      color: var(--black);
       font-weight: 500;
       gap: 8px;
+      transition: transform 0.28s var(--jelly-spring),
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+
+      svg {
+        transition: transform 0.28s var(--jelly-spring);
+      }
 
       &:hover {
-        background-color: var(--surface-highest);
+        background: var(--glass-bg-menu);
         color: var(--black);
+        transform: scale(1.035, 0.985);
+        box-shadow: var(--glass-highlight), 0 10px 24px rgba(0, 0, 0, 0.11);
+
+        svg {
+          transform: rotate(90deg);
+        }
+      }
+
+      &:active {
+        transform: scale(1.05, 0.91);
       }
     }
   }
@@ -181,6 +235,35 @@
   opacity: 0.85;
 }
 
+.sidebar-toggle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    background-color: var(--hover-color);
+    color: var(--black);
+  }
+
+  &:active {
+    background-color: var(--surface-highest);
+  }
+
+  @media only screen and (max-width: 600px) {
+    display: none;
+  }
+}
+
 .sidebar-title-container {
   display: inline-flex;
   flex-direction: column;
@@ -223,7 +306,7 @@
   box-sizing: border-box;
   background-color: transparent;
   border-radius: 999px;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
   cursor: pointer;
   user-select: none;
   position: relative;
@@ -238,6 +321,10 @@
 .chat-item:hover {
   background-color: var(--hover-color);
   color: var(--black);
+}
+
+.chat-item:active {
+  transform: scale(0.985);
 }
 
 .chat-item-selected {
@@ -297,7 +384,7 @@
   -webkit-tap-highlight-color: transparent;
 
   &:hover {
-    background-color: rgba(0, 0, 0, 0.08);
+    background-color: var(--surface-highest);
   }
 }
 
@@ -344,6 +431,9 @@
 
     .sidebar-new-chat-btn {
       width: 44px;
+      min-width: 0;
+      height: 44px;
+      min-height: 44px;
       padding: 0;
       justify-content: center;
     }
@@ -395,6 +485,11 @@
     flex-direction: column;
     align-items: center;
     gap: 8px;
+
+    a {
+      display: flex;
+      justify-content: center;
+    }
 
     .sidebar-tail-btn {
       width: 42px;

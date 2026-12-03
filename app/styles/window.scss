@@ -3,11 +3,16 @@
   min-height: 56px;
   box-sizing: border-box;
   position: relative;
+  z-index: 6;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  background-color: var(--white);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur-jelly);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border-subtle);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25);
   flex-shrink: 0;
 }
 

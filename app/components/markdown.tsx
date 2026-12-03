@@ -75,6 +75,8 @@ export function PreCode(props: { children: any }) {
   const previewRef = useRef<HTMLPreviewHandler>(null);
   const [mermaidCode, setMermaidCode] = useState("");
   const [htmlCode, setHtmlCode] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { height } = useWindowSize();
   const chatStore = useChatStore();
   const session = chatStore.currentSession();
@@ -133,12 +135,15 @@ export function PreCode(props: { children: any }) {
     <>
       <pre ref={ref}>
         <span
-          className="copy-code-button"
+          className={clsx("copy-code-button", { copied })}
           onClick={() => {
             if (ref.current) {
               copyToClipboard(
                 ref.current.querySelector("code")?.innerText ?? "",
               );
+              setCopied(true);
+              if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+              copyTimerRef.current = setTimeout(() => setCopied(false), 1500);
             }
           }}
         ></span>
