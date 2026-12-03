@@ -254,23 +254,25 @@ function PromptToast(props: {
   const context = session.mask.context;
 
   return (
-    <div className={styles["prompt-toast"]} key="prompt-toast">
-      {props.showToast && context.length > 0 && (
-        <div
-          className={clsx(styles["prompt-toast-inner"], "clickable")}
-          role="button"
-          onClick={() => props.setShowModal(true)}
-        >
-          <BrainIcon />
-          <span className={styles["prompt-toast-content"]}>
-            {Locale.Context.Toast(context.length)}
-          </span>
-        </div>
-      )}
+    <>
+      <div className={styles["prompt-toast"]} key="prompt-toast">
+        {props.showToast && context.length > 0 && (
+          <div
+            className={clsx(styles["prompt-toast-inner"], "clickable")}
+            role="button"
+            onClick={() => props.setShowModal(true)}
+          >
+            <BrainIcon />
+            <span className={styles["prompt-toast-content"]}>
+              {Locale.Context.Toast(context.length)}
+            </span>
+          </div>
+        )}
+      </div>
       {props.showModal && (
         <SessionConfigModel onClose={() => props.setShowModal(false)} />
       )}
-    </div>
+    </>
   );
 }
 
