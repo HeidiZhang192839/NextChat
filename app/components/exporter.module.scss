@@ -10,15 +10,14 @@
 }
 
 .steps {
-  background-color: var(--gray);
-  border-radius: 10px;
+  background-color: var(--second);
+  border-radius: 999px;
   overflow: hidden;
-  padding: 5px;
+  padding: 4px;
   position: relative;
-  box-shadow: var(--card-shadow) inset;
 
   .steps-progress {
-    $padding: 5px;
+    $padding: 4px;
     height: calc(100% - 2 * $padding);
     width: calc(100% - 2 * $padding);
     position: absolute;
@@ -28,14 +27,13 @@
     &-inner {
       box-sizing: border-box;
       box-shadow: var(--card-shadow);
-      border: var(--border-in-light);
       content: "";
       display: inline-block;
       width: 0%;
       height: 100%;
       background-color: var(--white);
-      transition: all ease 0.3s;
-      border-radius: 8px;
+      transition: all ease 0.25s;
+      border-radius: 999px;
     }
   }
 

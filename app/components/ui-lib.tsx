@@ -555,6 +555,82 @@ export function Selector<T>(props: {
     </div>
   );
 }
+export interface ActionMenuItem {
+  key: string;
+  label: string;
+  icon?: JSX.Element;
+  danger?: boolean;
+  dividerBefore?: boolean;
+  onClick: () => void;
+}
+
+export function ActionMenu(props: {
+  items: ActionMenuItem[];
+  onClose: () => void;
+  title?: string;
+}) {
+  const { onClose, items, title } = props;
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className={styles["action-menu-mask"]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      <div
+        className={styles["action-menu-sheet"]}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className={styles["action-menu-handle"]} />
+        {title && <div className={styles["action-menu-title"]}>{title}</div>}
+        <div className={styles["action-menu-list"]}>
+          {items.map((item) => (
+            <React.Fragment key={item.key}>
+              {item.dividerBefore && (
+                <div className={styles["action-menu-divider"]} />
+              )}
+              <button
+                type="button"
+                className={clsx(styles["action-menu-item"], {
+                  [styles["action-menu-item-danger"]]: item.danger,
+                })}
+                onClick={() => {
+                  onClose();
+                  item.onClick();
+                }}
+              >
+                {item.icon && (
+                  <span
+                    className={clsx(styles["action-menu-item-icon"], {
+                      "no-dark": item.danger,
+                    })}
+                  >
+                    {item.icon}
+                  </span>
+                )}
+                <span className={styles["action-menu-item-label"]}>
+                  {item.label}
+                </span>
+              </button>
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function FullScreen(props: any) {
   const { children, right = 10, top = 10, ...rest } = props;
   const ref = useRef<HTMLDivElement>();

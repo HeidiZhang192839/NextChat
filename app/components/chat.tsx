@@ -9,12 +9,10 @@ import React, {
   useState,
 } from "react";
 
-import SendWhiteIcon from "../icons/send-white.svg";
 import BrainIcon from "../icons/brain.svg";
 import RenameIcon from "../icons/rename.svg";
 import EditIcon from "../icons/rename.svg";
 import ExportIcon from "../icons/share.svg";
-import ReturnIcon from "../icons/return.svg";
 import CopyIcon from "../icons/copy.svg";
 import SpeakIcon from "../icons/speak.svg";
 import SpeakStopIcon from "../icons/speak-stop.svg";
@@ -22,8 +20,6 @@ import LoadingIcon from "../icons/three-dots.svg";
 import LoadingButtonIcon from "../icons/loading.svg";
 import PromptIcon from "../icons/prompt.svg";
 import MaskIcon from "../icons/mask.svg";
-import MaxIcon from "../icons/max.svg";
-import MinIcon from "../icons/min.svg";
 import ResetIcon from "../icons/reload.svg";
 import ReloadIcon from "../icons/reload.svg";
 import BreakIcon from "../icons/break.svg";
@@ -42,7 +38,6 @@ import AutoIcon from "../icons/auto.svg";
 import BottomIcon from "../icons/bottom.svg";
 import StopIcon from "../icons/pause.svg";
 import PlayIcon from "../icons/play.svg";
-import RobotIcon from "../icons/robot.svg";
 import SizeIcon from "../icons/size.svg";
 import QualityIcon from "../icons/hd.svg";
 import StyleIcon from "../icons/palette.svg";
@@ -75,6 +70,8 @@ import {
   isDalle3,
   safeLocalStorage,
   getModelSizes,
+  getModelQualities,
+  pickImageOption,
   supportsCustomSize,
   useMobileScreen,
   selectOrCopy,
@@ -96,7 +93,7 @@ import { capsLabel } from "@/app/utils/model-caps";
 import dynamic from "next/dynamic";
 
 import { ChatControllerPool } from "../client/controller";
-import { DalleQuality, DalleStyle, ModelSize } from "../typing";
+import { DalleStyle, ModelSize } from "../typing";
 import { Prompt, usePromptStore } from "../store/prompt";
 import Locale from "../locales";
 
@@ -104,6 +101,8 @@ import { IconButton } from "./button";
 import styles from "./chat.module.scss";
 
 import {
+  ActionMenu,
+  ActionMenuItem,
   List,
   ListItem,
   Modal,
@@ -394,24 +393,130 @@ export function PromptHints(props: {
   );
 }
 
+function GeminiMenuIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <line x1="3" y1="6" x2="21" y2="6" />
+      <line x1="3" y1="12" x2="21" y2="12" />
+      <line x1="3" y1="18" x2="21" y2="18" />
+    </svg>
+  );
+}
+
+function GeminiMoreIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function GeminiPlusIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
+
+function GeminiChevronIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function GeminiSendIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="12" y1="19" x2="12" y2="5" />
+      <polyline points="5 12 12 5 19 12" />
+    </svg>
+  );
+}
+
+function GeminiStopIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+    </svg>
+  );
+}
+
+function GeminiCheckIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
 function ClearContextDivider() {
   const chatStore = useChatStore();
   const session = chatStore.currentSession();
 
   return (
-    <div
-      className={styles["clear-context"]}
-      onClick={() =>
-        chatStore.updateTargetSession(
-          session,
-          (session) => (session.clearContextIndex = undefined),
-        )
-      }
-    >
+    <div className={styles["clear-context"]}>
       <div className={styles["clear-context-tips"]}>{Locale.Context.Clear}</div>
-      <div className={styles["clear-context-revert-btn"]}>
+      <button
+        type="button"
+        className={styles["clear-context-revert-btn"]}
+        onClick={() =>
+          chatStore.updateTargetSession(
+            session,
+            (session) => (session.clearContextIndex = undefined),
+          )
+        }
+      >
         {Locale.Context.Revert}
-      </div>
+      </button>
     </div>
   );
 }
@@ -516,6 +621,8 @@ export function ChatActions(props: {
   setShowShortcutKeyModal: React.Dispatch<React.SetStateAction<boolean>>;
   setUserInput: (input: string) => void;
   setShowChatSidePanel: React.Dispatch<React.SetStateAction<boolean>>;
+  onSend: () => void;
+  canSend: boolean;
 }) {
   const config = useAppConfig();
   const navigate = useNavigate();
@@ -563,23 +670,43 @@ export function ChatActions(props: {
         m.name == currentModel &&
         m?.provider?.providerName == currentProviderName,
     );
-    return model?.displayName ?? "";
+    return model?.displayName ?? currentModel;
   }, [models, currentModel, currentProviderName]);
   const [showModelSelector, setShowModelSelector] = useState(false);
   const [showPluginSelector, setShowPluginSelector] = useState(false);
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [mcpCount, setMcpCount] = useState<number>(0);
+  const [mcpEnabled, setMcpEnabled] = useState(false);
 
   const [showSizeSelector, setShowSizeSelector] = useState(false);
   const [showQualitySelector, setShowQualitySelector] = useState(false);
   const [showStyleSelector, setShowStyleSelector] = useState(false);
   const modelSizes = getModelSizes(currentModel);
-  const dalle3Qualitys: DalleQuality[] = ["standard", "hd"];
+  const modelQualities = getModelQualities(currentModel);
   const dalle3Styles: DalleStyle[] = ["vivid", "natural"];
+  // show what will be sent: the saved option if this model accepts it
   const currentSize =
-    session.mask.modelConfig?.size ?? ("1024x1024" as ModelSize);
-  const currentQuality = session.mask.modelConfig?.quality ?? "standard";
+    pickImageOption(modelSizes, session.mask.modelConfig?.size) ??
+    ("1024x1024" as ModelSize);
+  const currentQuality =
+    pickImageOption(modelQualities, session.mask.modelConfig?.quality) ??
+    "standard";
   const currentStyle = session.mask.modelConfig?.style ?? "vivid";
 
   const isMobileScreen = useMobileScreen();
+  const activePluginCount = session.mask?.plugin?.length ?? 0;
+
+  useEffect(() => {
+    const checkMcpStatus = async () => {
+      const enabled = await isMcpEnabled();
+      setMcpEnabled(enabled);
+      if (enabled) {
+        const count = await getAvailableClientsCount();
+        setMcpCount(count);
+      }
+    };
+    checkMcpStatus();
+  }, []);
 
   useEffect(() => {
     // if current model is not available
@@ -601,254 +728,322 @@ export function ChatActions(props: {
     }
   }, [chatStore, currentModel, models, session]);
 
-  return (
-    <div className={styles["chat-input-actions"]}>
-      <>
-        {couldStop && (
-          <ChatAction
-            onClick={stopAll}
-            text={Locale.Chat.InputActions.Stop}
-            icon={<StopIcon />}
-          />
-        )}
-        {!props.hitBottom && (
-          <ChatAction
-            onClick={props.scrollToBottom}
-            text={Locale.Chat.InputActions.ToBottom}
-            icon={<BottomIcon />}
-          />
-        )}
-        {props.hitBottom && (
-          <ChatAction
-            onClick={props.showPromptModal}
-            text={Locale.Chat.InputActions.Settings}
-            icon={<SettingsIcon />}
-          />
-        )}
-
-        <ChatAction
-          onClick={props.uploadImage}
-          text={Locale.Chat.InputActions.UploadFile}
-          icon={props.uploading ? <LoadingButtonIcon /> : <ImageIcon />}
-        />
-        <ChatAction
-          onClick={nextTheme}
-          text={Locale.Chat.InputActions.Theme[theme]}
-          icon={
-            <>
-              {theme === Theme.Auto ? (
-                <AutoIcon />
-              ) : theme === Theme.Light ? (
-                <LightIcon />
-              ) : theme === Theme.Dark ? (
-                <DarkIcon />
-              ) : null}
-            </>
+  const plusMenuItems: ActionMenuItem[] = [
+    {
+      key: "upload",
+      label: Locale.Chat.InputActions.UploadFile,
+      icon: props.uploading ? <LoadingButtonIcon /> : <ImageIcon />,
+      onClick: props.uploadImage,
+    },
+    {
+      key: "prompt",
+      label: Locale.Chat.InputActions.Prompt,
+      icon: <PromptIcon />,
+      onClick: props.showPromptHints,
+    },
+    {
+      key: "settings",
+      label: Locale.Chat.InputActions.Settings,
+      icon: <SettingsIcon />,
+      onClick: props.showPromptModal,
+    },
+    {
+      key: "masks",
+      label: Locale.Chat.InputActions.Masks,
+      icon: <MaskIcon />,
+      onClick: () => navigate(Path.Masks),
+    },
+    ...(supportsCustomSize(currentModel)
+      ? [
+          {
+            key: "size",
+            label: `${currentSize}`,
+            icon: <SizeIcon />,
+            onClick: () => setShowSizeSelector(true),
+          },
+        ]
+      : []),
+    ...(modelQualities.length > 0
+      ? [
+          {
+            key: "quality",
+            label: `${currentQuality}`,
+            icon: <QualityIcon />,
+            onClick: () => setShowQualitySelector(true),
+          },
+        ]
+      : []),
+    ...(isDalle3(currentModel)
+      ? [
+          {
+            key: "style",
+            label: `${currentStyle}`,
+            icon: <StyleIcon />,
+            onClick: () => setShowStyleSelector(true),
+          },
+        ]
+      : []),
+    ...(mcpEnabled
+      ? [
+          {
+            key: "mcp",
+            label: `MCP${mcpCount ? ` (${mcpCount})` : ""}`,
+            icon: <McpToolIcon />,
+            onClick: () => navigate(Path.McpMarket),
+          },
+        ]
+      : []),
+    ...(config.realtimeConfig.enable
+      ? [
+          {
+            key: "realtime",
+            label: "Realtime Chat",
+            icon: <HeadphoneIcon />,
+            onClick: () => props.setShowChatSidePanel(true),
+          },
+        ]
+      : []),
+    ...(!isMobileScreen
+      ? [
+          {
+            key: "shortcuts",
+            label: Locale.Chat.ShortcutKey.Title,
+            icon: <ShortcutkeyIcon />,
+            onClick: () => props.setShowShortcutKeyModal(true),
+          },
+        ]
+      : []),
+    {
+      key: "theme",
+      label: Locale.Chat.InputActions.Theme[theme],
+      icon:
+        theme === Theme.Auto ? (
+          <AutoIcon />
+        ) : theme === Theme.Light ? (
+          <LightIcon />
+        ) : (
+          <DarkIcon />
+        ),
+      onClick: nextTheme,
+    },
+    {
+      key: "clear",
+      label: Locale.Chat.InputActions.Clear,
+      icon: <BreakIcon />,
+      dividerBefore: true,
+      onClick: () => {
+        chatStore.updateTargetSession(session, (session) => {
+          if (session.clearContextIndex === session.messages.length) {
+            session.clearContextIndex = undefined;
+          } else {
+            session.clearContextIndex = session.messages.length;
+            session.memoryPrompt = ""; // will clear memory
           }
-        />
+        });
+      },
+    },
+  ];
 
-        <ChatAction
-          onClick={props.showPromptHints}
-          text={Locale.Chat.InputActions.Prompt}
-          icon={<PromptIcon />}
-        />
+  return (
+    <div className={styles["chat-input-toolbar"]}>
+      <div className={styles["chat-input-toolbar-left"]}>
+        <button
+          type="button"
+          className={clsx(styles["capsule-icon-btn"], "no-dark")}
+          title={Locale.Chat.InputActions.UploadFile}
+          aria-label="More actions"
+          onClick={() => setShowPlusMenu(true)}
+        >
+          {props.uploading ? <LoadingButtonIcon /> : <GeminiPlusIcon />}
+        </button>
 
-        <ChatAction
-          onClick={() => {
-            navigate(Path.Masks);
-          }}
-          text={Locale.Chat.InputActions.Masks}
-          icon={<MaskIcon />}
-        />
+        <button
+          type="button"
+          className={clsx(styles["capsule-pill-btn"], {
+            [styles["capsule-pill-active"]]: activePluginCount > 0,
+          })}
+          onClick={() => setShowPluginSelector(true)}
+          title={Locale.Chat.InputActions.Tools}
+        >
+          <span className={styles["capsule-pill-icon"]}>
+            <ToolsIcon />
+          </span>
+          <span className={styles["capsule-pill-text"]}>
+            {Locale.Chat.InputActions.Tools}
+            {activePluginCount > 0 ? ` (${activePluginCount})` : ""}
+          </span>
+        </button>
+      </div>
 
-        <ChatAction
-          text={Locale.Chat.InputActions.Clear}
-          icon={<BreakIcon />}
-          onClick={() => {
+      <div className={styles["chat-input-toolbar-right"]}>
+        <button
+          type="button"
+          className={clsx(styles["capsule-pill-btn"], "no-dark")}
+          onClick={() => setShowModelSelector(true)}
+          title={currentModelName}
+        >
+          <span className={styles["capsule-pill-text"]}>
+            {currentModelName}
+          </span>
+          <GeminiChevronIcon />
+        </button>
+
+        {couldStop ? (
+          <button
+            type="button"
+            className={clsx(
+              styles["chat-input-send-btn"],
+              styles["chat-input-stop-btn"],
+              "no-dark",
+            )}
+            onClick={stopAll}
+            title={Locale.Chat.InputActions.Stop}
+            aria-label={Locale.Chat.InputActions.Stop}
+          >
+            <GeminiStopIcon />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={clsx(
+              styles["chat-input-send-btn"],
+              { [styles["chat-input-send-empty"]]: !props.canSend },
+              "no-dark",
+            )}
+            onClick={props.onSend}
+            title={Locale.Chat.Send}
+            aria-label={Locale.Chat.Send}
+          >
+            <GeminiSendIcon />
+          </button>
+        )}
+      </div>
+
+      {showPlusMenu && (
+        <ActionMenu
+          items={plusMenuItems}
+          onClose={() => setShowPlusMenu(false)}
+        />
+      )}
+
+      {showModelSelector && (
+        <Selector
+          defaultSelectedValue={`${currentModel}@${currentProviderName}`}
+          items={models.map((m) => ({
+            title: `${m.displayName}${
+              m?.provider?.providerName
+                ? " (" + m?.provider?.providerName + ")"
+                : ""
+            }`,
+            subTitle: capsLabel(m.name, m?.provider?.providerName),
+            value: `${m.name}@${m?.provider?.providerName}`,
+          }))}
+          onClose={() => setShowModelSelector(false)}
+          onSelection={(s) => {
+            if (s.length === 0) return;
+            const [model, providerName] = getModelProvider(s[0]);
             chatStore.updateTargetSession(session, (session) => {
-              if (session.clearContextIndex === session.messages.length) {
-                session.clearContextIndex = undefined;
-              } else {
-                session.clearContextIndex = session.messages.length;
-                session.memoryPrompt = ""; // will clear memory
-              }
+              session.mask.modelConfig.model = model as ModelType;
+              session.mask.modelConfig.providerName =
+                providerName as ServiceProvider;
+              session.mask.syncGlobalConfig = false;
+            });
+            if (providerName == "ByteDance") {
+              const selectedModel = models.find(
+                (m) =>
+                  m.name == model && m?.provider?.providerName == providerName,
+              );
+              showToast(selectedModel?.displayName ?? "");
+            } else {
+              showToast(model);
+            }
+          }}
+        />
+      )}
+
+      {showSizeSelector && (
+        <Selector
+          defaultSelectedValue={currentSize}
+          items={modelSizes.map((m) => ({
+            title: m,
+            value: m,
+          }))}
+          onClose={() => setShowSizeSelector(false)}
+          onSelection={(s) => {
+            if (s.length === 0) return;
+            const size = s[0];
+            chatStore.updateTargetSession(session, (session) => {
+              session.mask.modelConfig.size = size;
+            });
+            showToast(size);
+          }}
+        />
+      )}
+
+      {showQualitySelector && (
+        <Selector
+          defaultSelectedValue={currentQuality}
+          items={modelQualities.map((m) => ({
+            title: m,
+            value: m,
+          }))}
+          onClose={() => setShowQualitySelector(false)}
+          onSelection={(q) => {
+            if (q.length === 0) return;
+            const quality = q[0];
+            chatStore.updateTargetSession(session, (session) => {
+              session.mask.modelConfig.quality = quality;
+            });
+            showToast(quality);
+          }}
+        />
+      )}
+
+      {showStyleSelector && (
+        <Selector
+          defaultSelectedValue={currentStyle}
+          items={dalle3Styles.map((m) => ({
+            title: m,
+            value: m,
+          }))}
+          onClose={() => setShowStyleSelector(false)}
+          onSelection={(s) => {
+            if (s.length === 0) return;
+            const style = s[0];
+            chatStore.updateTargetSession(session, (session) => {
+              session.mask.modelConfig.style = style;
+            });
+            showToast(style);
+          }}
+        />
+      )}
+
+      {showPluginSelector && (
+        <Selector
+          multiple
+          defaultSelectedValue={chatStore.currentSession().mask?.plugin}
+          items={[
+            {
+              title: Locale.Chat.InputActions.WebSearch,
+              value: WEB_SEARCH_PLUGIN_ID,
+            },
+            {
+              title: Locale.Chat.InputActions.CodeExecution,
+              value: CODE_EXECUTION_PLUGIN_ID,
+            },
+            ...pluginStore.getAll().map((item) => ({
+              title: `${item?.title}@${item?.version}`,
+              value: item?.id,
+            })),
+          ]}
+          onClose={() => setShowPluginSelector(false)}
+          onSelection={(s) => {
+            chatStore.updateTargetSession(session, (session) => {
+              session.mask.plugin = s as string[];
             });
           }}
         />
-
-        <ChatAction
-          onClick={() => setShowModelSelector(true)}
-          text={currentModelName}
-          icon={<RobotIcon />}
-        />
-
-        {showModelSelector && (
-          <Selector
-            defaultSelectedValue={`${currentModel}@${currentProviderName}`}
-            items={models.map((m) => ({
-              title: `${m.displayName}${
-                m?.provider?.providerName
-                  ? " (" + m?.provider?.providerName + ")"
-                  : ""
-              }`,
-              subTitle: capsLabel(m.name, m?.provider?.providerName),
-              value: `${m.name}@${m?.provider?.providerName}`,
-            }))}
-            onClose={() => setShowModelSelector(false)}
-            onSelection={(s) => {
-              if (s.length === 0) return;
-              const [model, providerName] = getModelProvider(s[0]);
-              chatStore.updateTargetSession(session, (session) => {
-                session.mask.modelConfig.model = model as ModelType;
-                session.mask.modelConfig.providerName =
-                  providerName as ServiceProvider;
-                session.mask.syncGlobalConfig = false;
-              });
-              if (providerName == "ByteDance") {
-                const selectedModel = models.find(
-                  (m) =>
-                    m.name == model &&
-                    m?.provider?.providerName == providerName,
-                );
-                showToast(selectedModel?.displayName ?? "");
-              } else {
-                showToast(model);
-              }
-            }}
-          />
-        )}
-
-        {supportsCustomSize(currentModel) && (
-          <ChatAction
-            onClick={() => setShowSizeSelector(true)}
-            text={currentSize}
-            icon={<SizeIcon />}
-          />
-        )}
-
-        {showSizeSelector && (
-          <Selector
-            defaultSelectedValue={currentSize}
-            items={modelSizes.map((m) => ({
-              title: m,
-              value: m,
-            }))}
-            onClose={() => setShowSizeSelector(false)}
-            onSelection={(s) => {
-              if (s.length === 0) return;
-              const size = s[0];
-              chatStore.updateTargetSession(session, (session) => {
-                session.mask.modelConfig.size = size;
-              });
-              showToast(size);
-            }}
-          />
-        )}
-
-        {isDalle3(currentModel) && (
-          <ChatAction
-            onClick={() => setShowQualitySelector(true)}
-            text={currentQuality}
-            icon={<QualityIcon />}
-          />
-        )}
-
-        {showQualitySelector && (
-          <Selector
-            defaultSelectedValue={currentQuality}
-            items={dalle3Qualitys.map((m) => ({
-              title: m,
-              value: m,
-            }))}
-            onClose={() => setShowQualitySelector(false)}
-            onSelection={(q) => {
-              if (q.length === 0) return;
-              const quality = q[0];
-              chatStore.updateTargetSession(session, (session) => {
-                session.mask.modelConfig.quality = quality;
-              });
-              showToast(quality);
-            }}
-          />
-        )}
-
-        {isDalle3(currentModel) && (
-          <ChatAction
-            onClick={() => setShowStyleSelector(true)}
-            text={currentStyle}
-            icon={<StyleIcon />}
-          />
-        )}
-
-        {showStyleSelector && (
-          <Selector
-            defaultSelectedValue={currentStyle}
-            items={dalle3Styles.map((m) => ({
-              title: m,
-              value: m,
-            }))}
-            onClose={() => setShowStyleSelector(false)}
-            onSelection={(s) => {
-              if (s.length === 0) return;
-              const style = s[0];
-              chatStore.updateTargetSession(session, (session) => {
-                session.mask.modelConfig.style = style;
-              });
-              showToast(style);
-            }}
-          />
-        )}
-
-        <ChatAction
-          onClick={() => setShowPluginSelector(true)}
-          text={Locale.Chat.InputActions.Tools}
-          icon={<ToolsIcon />}
-        />
-        {showPluginSelector && (
-          <Selector
-            multiple
-            defaultSelectedValue={chatStore.currentSession().mask?.plugin}
-            items={[
-              {
-                title: Locale.Chat.InputActions.WebSearch,
-                value: WEB_SEARCH_PLUGIN_ID,
-              },
-              {
-                title: Locale.Chat.InputActions.CodeExecution,
-                value: CODE_EXECUTION_PLUGIN_ID,
-              },
-              ...pluginStore.getAll().map((item) => ({
-                title: `${item?.title}@${item?.version}`,
-                value: item?.id,
-              })),
-            ]}
-            onClose={() => setShowPluginSelector(false)}
-            onSelection={(s) => {
-              chatStore.updateTargetSession(session, (session) => {
-                session.mask.plugin = s as string[];
-              });
-            }}
-          />
-        )}
-
-        {!isMobileScreen && (
-          <ChatAction
-            onClick={() => props.setShowShortcutKeyModal(true)}
-            text={Locale.Chat.ShortcutKey.Title}
-            icon={<ShortcutkeyIcon />}
-          />
-        )}
-        {!isMobileScreen && <MCPAction />}
-      </>
-      <div className={styles["chat-input-actions-end"]}>
-        {config.realtimeConfig.enable && (
-          <ChatAction
-            onClick={() => props.setShowChatSidePanel(true)}
-            text={"Realtime Chat"}
-            icon={<HeadphoneIcon />}
-          />
-        )}
-      </div>
+      )}
     </div>
   );
 }
@@ -1608,6 +1803,45 @@ function _Chat() {
 
   // 快捷键 shortcut keys
   const [showShortcutKeyModal, setShowShortcutKeyModal] = useState(false);
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [activeMessageMenu, setActiveMessageMenu] = useState<{
+    message: ChatMessage;
+    index: number;
+  } | null>(null);
+
+  const onEditMessage = async (message: ChatMessage) => {
+    const newMessage = await showPrompt(
+      Locale.Chat.Actions.Edit,
+      getMessageTextContent(message),
+      10,
+    );
+    let newContent: string | MultimodalContent[] = newMessage;
+    const images = getMessageImages(message);
+    const files = getMessageFiles(message);
+    if (images.length > 0 || files.length > 0) {
+      newContent = [{ type: "text", text: newMessage }];
+      for (let i = 0; i < images.length; i++) {
+        newContent.push({
+          type: "image_url",
+          image_url: {
+            url: images[i],
+          },
+        });
+      }
+      for (const file of files) {
+        newContent.push({ type: "file", file });
+      }
+    }
+    chatStore.updateTargetSession(session, (session) => {
+      const m = session.mask.context
+        .concat(session.messages)
+        .find((m) => m.id === message.id);
+      if (m) {
+        m.content = newContent;
+      }
+    });
+  };
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1696,8 +1930,8 @@ function _Chat() {
             <div className="window-actions">
               <div className={"window-action-button"}>
                 <IconButton
-                  icon={<ReturnIcon />}
-                  bordered
+                  icon={<GeminiMenuIcon />}
+                  className="no-dark"
                   title={Locale.Chat.Actions.ChatList}
                   onClick={() => navigate(Path.Home)}
                 />
@@ -1717,59 +1951,57 @@ function _Chat() {
             >
               {!session.topic ? DEFAULT_TOPIC : session.topic}
             </div>
-            <div className="window-header-sub-title">
-              {Locale.Chat.SubTitle(session.messages.length)}
-            </div>
           </div>
           <div className="window-actions">
-            <div className="window-action-button">
-              <IconButton
-                icon={<ReloadIcon />}
-                bordered
-                title={Locale.Chat.Actions.RefreshTitle}
-                onClick={() => {
-                  showToast(Locale.Chat.Actions.RefreshToast);
-                  chatStore.summarizeSession(true, session);
-                }}
-              />
-            </div>
             {!isMobileScreen && (
               <div className="window-action-button">
                 <IconButton
-                  icon={<RenameIcon />}
-                  bordered
-                  title={Locale.Chat.EditMessage.Title}
-                  aria={Locale.Chat.EditMessage.Title}
-                  onClick={() => setIsEditingMessage(true)}
+                  icon={<ExportIcon />}
+                  title={Locale.Chat.Actions.Export}
+                  onClick={() => setShowExport(true)}
                 />
               </div>
             )}
             <div className="window-action-button">
               <IconButton
-                icon={<ExportIcon />}
-                bordered
-                title={Locale.Chat.Actions.Export}
-                onClick={() => {
-                  setShowExport(true);
-                }}
+                icon={<GeminiMoreIcon />}
+                className="no-dark"
+                title={Locale.Chat.EditMessage.Title}
+                aria="More options"
+                onClick={() => setShowHeaderMenu(true)}
               />
             </div>
-            {showMaxIcon && (
-              <div className="window-action-button">
-                <IconButton
-                  icon={config.tightBorder ? <MinIcon /> : <MaxIcon />}
-                  bordered
-                  title={Locale.Chat.Actions.FullScreen}
-                  aria={Locale.Chat.Actions.FullScreen}
-                  onClick={() => {
-                    config.update(
-                      (config) => (config.tightBorder = !config.tightBorder),
-                    );
-                  }}
-                />
-              </div>
-            )}
           </div>
+
+          {showHeaderMenu && (
+            <ActionMenu
+              title={!session.topic ? DEFAULT_TOPIC : session.topic}
+              onClose={() => setShowHeaderMenu(false)}
+              items={[
+                {
+                  key: "export",
+                  label: Locale.Chat.Actions.Export,
+                  icon: <ExportIcon />,
+                  onClick: () => setShowExport(true),
+                },
+                {
+                  key: "refresh",
+                  label: Locale.Chat.Actions.RefreshTitle,
+                  icon: <ReloadIcon />,
+                  onClick: () => {
+                    showToast(Locale.Chat.Actions.RefreshToast);
+                    chatStore.summarizeSession(true, session);
+                  },
+                },
+                {
+                  key: "edit",
+                  label: Locale.Chat.EditMessage.Title,
+                  icon: <RenameIcon />,
+                  onClick: () => setIsEditingMessage(true),
+                },
+              ]}
+            />
+          )}
 
           <PromptToast
             showToast={!hitBottom}
@@ -1789,10 +2021,8 @@ function _Chat() {
                 setAutoScroll(false);
               }}
             >
-              {messages
-                // TODO
-                // .filter((m) => !m.isMcpResponse)
-                .map((message, i) => {
+              <div className={styles["chat-body-inner"]}>
+                {messages.map((message, i) => {
                   const isUser = message.role === "user";
                   const isContext = i < context.length;
                   const showActions =
@@ -1814,165 +2044,28 @@ function _Chat() {
                         }
                       >
                         <div className={styles["chat-message-container"]}>
-                          <div className={styles["chat-message-header"]}>
-                            <div className={styles["chat-message-avatar"]}>
-                              <div className={styles["chat-message-edit"]}>
-                                <IconButton
-                                  icon={<EditIcon />}
-                                  aria={Locale.Chat.Actions.Edit}
-                                  onClick={async () => {
-                                    const newMessage = await showPrompt(
-                                      Locale.Chat.Actions.Edit,
-                                      getMessageTextContent(message),
-                                      10,
-                                    );
-                                    let newContent:
-                                      | string
-                                      | MultimodalContent[] = newMessage;
-                                    const images = getMessageImages(message);
-                                    const files = getMessageFiles(message);
-                                    if (images.length > 0 || files.length > 0) {
-                                      newContent = [
-                                        { type: "text", text: newMessage },
-                                      ];
-                                      for (let i = 0; i < images.length; i++) {
-                                        newContent.push({
-                                          type: "image_url",
-                                          image_url: {
-                                            url: images[i],
-                                          },
-                                        });
-                                      }
-                                      for (const file of files) {
-                                        newContent.push({ type: "file", file });
-                                      }
+                          {!isUser && (
+                            <div className={styles["chat-message-header"]}>
+                              <div className={styles["chat-message-avatar"]}>
+                                {["system"].includes(message.role) ? (
+                                  <Avatar avatar="2699-fe0f" />
+                                ) : (
+                                  <MaskAvatar
+                                    avatar={session.mask.avatar}
+                                    model={
+                                      message.model ||
+                                      session.mask.modelConfig.model
                                     }
-                                    chatStore.updateTargetSession(
-                                      session,
-                                      (session) => {
-                                        const m = session.mask.context
-                                          .concat(session.messages)
-                                          .find((m) => m.id === message.id);
-                                        if (m) {
-                                          m.content = newContent;
-                                        }
-                                      },
-                                    );
-                                  }}
-                                ></IconButton>
+                                  />
+                                )}
                               </div>
-                              {isUser ? (
-                                <Avatar avatar={config.avatar} />
-                              ) : (
-                                <>
-                                  {["system"].includes(message.role) ? (
-                                    <Avatar avatar="2699-fe0f" />
-                                  ) : (
-                                    <MaskAvatar
-                                      avatar={session.mask.avatar}
-                                      model={
-                                        message.model ||
-                                        session.mask.modelConfig.model
-                                      }
-                                    />
-                                  )}
-                                </>
+                              {message.model && (
+                                <div className={styles["chat-model-name"]}>
+                                  {message.model}
+                                </div>
                               )}
                             </div>
-                            {!isUser && (
-                              <div className={styles["chat-model-name"]}>
-                                {message.model}
-                              </div>
-                            )}
-
-                            {showActions && (
-                              <div className={styles["chat-message-actions"]}>
-                                <div className={styles["chat-input-actions"]}>
-                                  {message.streaming ? (
-                                    <ChatAction
-                                      text={Locale.Chat.Actions.Stop}
-                                      icon={<StopIcon />}
-                                      onClick={() =>
-                                        onUserStop(message.id ?? i)
-                                      }
-                                    />
-                                  ) : (
-                                    <>
-                                      {message.interrupted &&
-                                        !message.isError &&
-                                        message.id ===
-                                          session.messages.at(-1)?.id && (
-                                          <ChatAction
-                                            text={Locale.Chat.Actions.Continue}
-                                            icon={<PlayIcon />}
-                                            onClick={() => onContinue(message)}
-                                          />
-                                        )}
-                                      <ChatAction
-                                        text={Locale.Chat.Actions.Retry}
-                                        icon={<ResetIcon />}
-                                        onClick={() => onResend(message)}
-                                      />
-
-                                      <ChatAction
-                                        text={Locale.Chat.Actions.Delete}
-                                        icon={<DeleteIcon />}
-                                        onClick={() =>
-                                          onDelete(message.id ?? i)
-                                        }
-                                      />
-
-                                      <ChatAction
-                                        text={Locale.Chat.Actions.Pin}
-                                        icon={<PinIcon />}
-                                        onClick={() => onPinMessage(message)}
-                                      />
-                                      <ChatAction
-                                        text={Locale.Chat.Actions.Branch}
-                                        icon={<BranchIcon />}
-                                        onClick={() => {
-                                          chatStore.forkSession(message.id);
-                                          showToast(
-                                            Locale.Chat.Actions.BranchToast,
-                                          );
-                                        }}
-                                      />
-                                      <ChatAction
-                                        text={Locale.Chat.Actions.Copy}
-                                        icon={<CopyIcon />}
-                                        onClick={() =>
-                                          copyToClipboard(
-                                            getMessageTextContent(message),
-                                          )
-                                        }
-                                      />
-                                      {config.ttsConfig.enable && (
-                                        <ChatAction
-                                          text={
-                                            speechStatus
-                                              ? Locale.Chat.Actions.StopSpeech
-                                              : Locale.Chat.Actions.Speech
-                                          }
-                                          icon={
-                                            speechStatus ? (
-                                              <SpeakStopIcon />
-                                            ) : (
-                                              <SpeakIcon />
-                                            )
-                                          }
-                                          onClick={() =>
-                                            openaiSpeech(
-                                              getMessageTextContent(message),
-                                            )
-                                          }
-                                        />
-                                      )}
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </div>
+                          )}
                           {message?.tools?.length == 0 && showTyping && (
                             <div className={styles["chat-message-status"]}>
                               {Locale.Chat.Typing}
@@ -2009,7 +2102,6 @@ function _Chat() {
                                 message.content.length === 0 &&
                                 !isUser
                               }
-                              //   onContextMenu={(e) => onRightClick(e, message)} // hard to use
                               fontSize={fontSize}
                               fontFamily={fontFamily}
                               parentRef={scrollRef}
@@ -2088,126 +2180,317 @@ function _Chat() {
                             </div>
                           )}
 
-                          <div className={styles["chat-message-action-date"]}>
-                            {isContext
-                              ? Locale.Chat.IsContext
-                              : message.date.toLocaleString()}
-                          </div>
+                          {showActions && (
+                            <div className={styles["chat-message-footer"]}>
+                              {message.streaming ? (
+                                <button
+                                  type="button"
+                                  className={clsx(
+                                    styles["msg-action-btn"],
+                                    styles["msg-action-pill"],
+                                  )}
+                                  onClick={() => onUserStop(message.id ?? i)}
+                                >
+                                  <StopIcon />
+                                  <span>{Locale.Chat.Actions.Stop}</span>
+                                </button>
+                              ) : (
+                                <>
+                                  {message.interrupted &&
+                                    !message.isError &&
+                                    message.id ===
+                                      session.messages.at(-1)?.id && (
+                                      <button
+                                        type="button"
+                                        className={clsx(
+                                          styles["msg-action-btn"],
+                                          styles["msg-action-pill"],
+                                        )}
+                                        onClick={() => onContinue(message)}
+                                        title={Locale.Chat.Actions.Continue}
+                                      >
+                                        <PlayIcon />
+                                        <span>
+                                          {Locale.Chat.Actions.Continue}
+                                        </span>
+                                      </button>
+                                    )}
+                                  <button
+                                    type="button"
+                                    className={clsx(styles["msg-action-btn"], {
+                                      [styles["msg-action-copied"]]:
+                                        copiedMsgId === message.id,
+                                      "no-dark": copiedMsgId === message.id,
+                                    })}
+                                    onClick={() => {
+                                      copyToClipboard(
+                                        getMessageTextContent(message),
+                                      );
+                                      setCopiedMsgId(message.id);
+                                      setTimeout(() => {
+                                        setCopiedMsgId((prev) =>
+                                          prev === message.id ? null : prev,
+                                        );
+                                      }, 1500);
+                                    }}
+                                    title={Locale.Chat.Actions.Copy}
+                                    aria-label={Locale.Chat.Actions.Copy}
+                                  >
+                                    {copiedMsgId === message.id ? (
+                                      <GeminiCheckIcon />
+                                    ) : (
+                                      <CopyIcon />
+                                    )}
+                                  </button>
+                                  {isUser ? (
+                                    <button
+                                      type="button"
+                                      className={styles["msg-action-btn"]}
+                                      onClick={() => onEditMessage(message)}
+                                      title={Locale.Chat.Actions.Edit}
+                                      aria-label={Locale.Chat.Actions.Edit}
+                                    >
+                                      <EditIcon />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className={styles["msg-action-btn"]}
+                                      onClick={() => onResend(message)}
+                                      title={Locale.Chat.Actions.Retry}
+                                      aria-label={Locale.Chat.Actions.Retry}
+                                    >
+                                      <ResetIcon />
+                                    </button>
+                                  )}
+                                  {!isUser && config.ttsConfig.enable && (
+                                    <button
+                                      type="button"
+                                      className={styles["msg-action-btn"]}
+                                      onClick={() =>
+                                        openaiSpeech(
+                                          getMessageTextContent(message),
+                                        )
+                                      }
+                                      title={
+                                        speechStatus
+                                          ? Locale.Chat.Actions.StopSpeech
+                                          : Locale.Chat.Actions.Speech
+                                      }
+                                    >
+                                      {speechStatus ? (
+                                        <SpeakStopIcon />
+                                      ) : (
+                                        <SpeakIcon />
+                                      )}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className={clsx(
+                                      styles["msg-action-btn"],
+                                      "no-dark",
+                                    )}
+                                    onClick={() =>
+                                      setActiveMessageMenu({
+                                        message,
+                                        index: i,
+                                      })
+                                    }
+                                    title="More"
+                                    aria-label="More actions"
+                                  >
+                                    <GeminiMoreIcon />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+
+                          {isContext && (
+                            <div className={styles["chat-message-action-date"]}>
+                              {Locale.Chat.IsContext}
+                            </div>
+                          )}
                         </div>
                       </div>
                       {shouldShowClearContextDivider && <ClearContextDivider />}
                     </Fragment>
                   );
                 })}
+              </div>
             </div>
-            <div className={styles["chat-input-panel"]}>
-              <PromptHints
-                prompts={promptHints}
-                onPromptSelect={onPromptSelect}
-              />
 
-              <ChatActions
-                uploadImage={uploadImage}
-                showPromptModal={() => setShowPromptModal(true)}
-                scrollToBottom={scrollToBottom}
-                hitBottom={hitBottom}
-                uploading={uploading}
-                showPromptHints={() => {
-                  // Click again to close
-                  if (promptHints.length > 0) {
-                    setPromptHints([]);
-                    return;
-                  }
-
-                  inputRef.current?.focus();
-                  setUserInput("/");
-                  onSearch("");
-                }}
-                setShowShortcutKeyModal={setShowShortcutKeyModal}
-                setUserInput={setUserInput}
-                setShowChatSidePanel={setShowChatSidePanel}
-              />
-              <label
-                className={clsx(styles["chat-input-panel-inner"], {
-                  [styles["chat-input-panel-inner-attach"]]:
-                    attachImages.length !== 0 || attachFiles.length !== 0,
-                })}
-                htmlFor="chat-input"
-              >
-                <textarea
-                  id="chat-input"
-                  ref={inputRef}
-                  className={styles["chat-input"]}
-                  placeholder={Locale.Chat.Input(submitKey)}
-                  onInput={(e) => onInput(e.currentTarget.value)}
-                  value={userInput}
-                  onKeyDown={onInputKeyDown}
-                  onFocus={scrollToBottom}
+            {!hitBottom && (
+              <div className={styles["scroll-to-bottom-wrap"]}>
+                <button
+                  type="button"
+                  className={styles["scroll-to-bottom-btn"]}
                   onClick={scrollToBottom}
-                  onPaste={handlePaste}
-                  rows={inputRows}
-                  autoFocus={autoFocus}
-                  style={{
-                    fontSize: config.fontSize,
-                    fontFamily: config.fontFamily,
-                  }}
+                  title={Locale.Chat.InputActions.ToBottom}
+                  aria-label={Locale.Chat.InputActions.ToBottom}
+                >
+                  <BottomIcon />
+                </button>
+              </div>
+            )}
+
+            <div className={styles["chat-input-panel"]}>
+              <div className={styles["chat-input-panel-wrap"]}>
+                <PromptHints
+                  prompts={promptHints}
+                  onPromptSelect={onPromptSelect}
                 />
-                {(attachImages.length != 0 || attachFiles.length != 0) && (
-                  <div className={styles["attach-images"]}>
-                    {attachImages.map((image, index) => {
-                      return (
+
+                <div className={styles["chat-input-capsule"]}>
+                  {(attachImages.length != 0 || attachFiles.length != 0) && (
+                    <div className={styles["attach-images"]}>
+                      {attachImages.map((image, index) => {
+                        return (
+                          <div
+                            key={index}
+                            className={styles["attach-image"]}
+                            style={{ backgroundImage: `url("${image}")` }}
+                          >
+                            <div className={styles["attach-image-mask"]}>
+                              <DeleteImageButton
+                                deleteImage={() => {
+                                  setAttachImages(
+                                    attachImages.filter((_, i) => i !== index),
+                                  );
+                                }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {attachFiles.map((file, index) => (
                         <div
-                          key={index}
-                          className={styles["attach-image"]}
-                          style={{ backgroundImage: `url("${image}")` }}
+                          key={`file-${index}`}
+                          className={clsx(
+                            styles["attach-image"],
+                            styles["attach-file"],
+                          )}
+                          title={file.filename}
                         >
+                          <div className={styles["attach-file-name"]}>
+                            {file.filename}
+                          </div>
                           <div className={styles["attach-image-mask"]}>
                             <DeleteImageButton
                               deleteImage={() => {
-                                setAttachImages(
-                                  attachImages.filter((_, i) => i !== index),
+                                setAttachFiles(
+                                  attachFiles.filter((_, i) => i !== index),
                                 );
                               }}
                             />
                           </div>
                         </div>
-                      );
-                    })}
-                    {attachFiles.map((file, index) => (
-                      <div
-                        key={`file-${index}`}
-                        className={clsx(
-                          styles["attach-image"],
-                          styles["attach-file"],
-                        )}
-                        title={file.filename}
-                      >
-                        <div className={styles["attach-file-name"]}>
-                          {file.filename}
-                        </div>
-                        <div className={styles["attach-image-mask"]}>
-                          <DeleteImageButton
-                            deleteImage={() => {
-                              setAttachFiles(
-                                attachFiles.filter((_, i) => i !== index),
-                              );
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <IconButton
-                  icon={<SendWhiteIcon />}
-                  text={Locale.Chat.Send}
-                  className={styles["chat-input-send"]}
-                  type="primary"
-                  onClick={() => doSubmit(userInput)}
-                />
-              </label>
+                      ))}
+                    </div>
+                  )}
+
+                  <textarea
+                    id="chat-input"
+                    ref={inputRef}
+                    className={styles["chat-input"]}
+                    placeholder={Locale.Chat.Input(submitKey)}
+                    onInput={(e) => onInput(e.currentTarget.value)}
+                    value={userInput}
+                    onKeyDown={onInputKeyDown}
+                    onFocus={scrollToBottom}
+                    onClick={scrollToBottom}
+                    onPaste={handlePaste}
+                    rows={inputRows}
+                    autoFocus={autoFocus}
+                    style={{
+                      fontSize: config.fontSize,
+                      fontFamily: config.fontFamily,
+                    }}
+                  />
+
+                  <ChatActions
+                    uploadImage={uploadImage}
+                    showPromptModal={() => setShowPromptModal(true)}
+                    scrollToBottom={scrollToBottom}
+                    hitBottom={hitBottom}
+                    uploading={uploading}
+                    showPromptHints={() => {
+                      if (promptHints.length > 0) {
+                        setPromptHints([]);
+                        return;
+                      }
+
+                      inputRef.current?.focus();
+                      setUserInput("/");
+                      onSearch("");
+                    }}
+                    setShowShortcutKeyModal={setShowShortcutKeyModal}
+                    setUserInput={setUserInput}
+                    setShowChatSidePanel={setShowChatSidePanel}
+                    onSend={() => doSubmit(userInput)}
+                    canSend={
+                      userInput.trim().length > 0 ||
+                      attachImages.length > 0 ||
+                      attachFiles.length > 0
+                    }
+                  />
+                </div>
+              </div>
             </div>
           </div>
+
+          {activeMessageMenu && (
+            <ActionMenu
+              onClose={() => setActiveMessageMenu(null)}
+              items={[
+                ...(activeMessageMenu.message.role === "user"
+                  ? [
+                      {
+                        key: "retry",
+                        label: Locale.Chat.Actions.Retry,
+                        icon: <ResetIcon />,
+                        onClick: () => onResend(activeMessageMenu.message),
+                      },
+                    ]
+                  : [
+                      {
+                        key: "edit",
+                        label: Locale.Chat.Actions.Edit,
+                        icon: <EditIcon />,
+                        onClick: () => onEditMessage(activeMessageMenu.message),
+                      },
+                    ]),
+                {
+                  key: "branch",
+                  label: Locale.Chat.Actions.Branch,
+                  icon: <BranchIcon />,
+                  onClick: () => {
+                    chatStore.forkSession(activeMessageMenu.message.id);
+                    showToast(Locale.Chat.Actions.BranchToast);
+                  },
+                },
+                {
+                  key: "pin",
+                  label: Locale.Chat.Actions.Pin,
+                  icon: <PinIcon />,
+                  onClick: () => onPinMessage(activeMessageMenu.message),
+                },
+                {
+                  key: "delete",
+                  label: Locale.Chat.Actions.Delete,
+                  icon: <DeleteIcon />,
+                  danger: true,
+                  dividerBefore: true,
+                  onClick: () =>
+                    onDelete(
+                      activeMessageMenu.message.id ??
+                        String(activeMessageMenu.index),
+                    ),
+                },
+              ]}
+            />
+          )}
           <div
             className={clsx(styles["chat-side-panel"], {
               [styles["mobile"]]: isMobileScreen,

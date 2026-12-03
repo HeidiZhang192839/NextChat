@@ -1,6 +1,14 @@
 .settings {
   padding: 20px;
   overflow: auto;
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+
+  @media screen and (max-width: 600px) {
+    padding: 12px;
+  }
 }
 
 @media screen and (max-width: 600px) {

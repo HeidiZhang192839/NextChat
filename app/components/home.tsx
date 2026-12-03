@@ -5,9 +5,6 @@ require("../polyfill");
 import { useEffect, useState } from "react";
 import styles from "./home.module.scss";
 
-import BotIcon from "../icons/bot.svg";
-import LoadingIcon from "../icons/three-dots.svg";
-
 import { getCSSVar, useMobileScreen } from "../utils";
 
 import dynamic from "next/dynamic";
@@ -21,6 +18,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 import { SideBar } from "./sidebar";
 import { useAppConfig } from "../store/config";
@@ -36,8 +34,10 @@ import { showApiPageError } from "./api-page-modal";
 export function Loading(props: { noLogo?: boolean }) {
   return (
     <div className={clsx("no-dark", styles["loading-content"])}>
-      {!props.noLogo && <BotIcon />}
-      <LoadingIcon />
+      {!props.noLogo && <div className={styles["loading-ring"]} />}
+      <div className={styles["loading-bar"]}>
+        <div className={styles["loading-bar-inner"]} />
+      </div>
     </div>
   );
 }
@@ -105,8 +105,8 @@ export function useSwitchTheme() {
     );
 
     if (config.theme === "auto") {
-      metaDescriptionDark?.setAttribute("content", "#151515");
-      metaDescriptionLight?.setAttribute("content", "#fafafa");
+      metaDescriptionDark?.setAttribute("content", "#131314");
+      metaDescriptionLight?.setAttribute("content", "#ffffff");
     } else {
       const themeColor = getCSSVar("--theme-color");
       metaDescriptionDark?.setAttribute("content", themeColor);
@@ -162,6 +162,7 @@ export function WindowContent(props: { children: React.ReactNode }) {
 function Screen() {
   const config = useAppConfig();
   const location = useLocation();
+  const navigate = useNavigate();
   const isArtifact = location.pathname.includes(Path.Artifacts);
   const isHome = location.pathname === Path.Home;
   const isAuth = location.pathname === Path.Auth;
@@ -169,8 +170,7 @@ function Screen() {
   const isSdNew = location.pathname === Path.SdNew;
 
   const isMobileScreen = useMobileScreen();
-  const shouldTightBorder =
-    getClientConfig()?.isApp || (config.tightBorder && !isMobileScreen);
+  const shouldTightBorder = true;
 
   useModelCapsTesting();
 
@@ -191,6 +191,12 @@ function Screen() {
     if (isSdNew) return <Sd />;
     return (
       <>
+        {isMobileScreen && isHome && (
+          <div
+            className={styles["sidebar-backdrop"]}
+            onClick={() => navigate(Path.Chat)}
+          />
+        )}
         <SideBar
           className={clsx({
             [styles["sidebar-show"]]: isHome,

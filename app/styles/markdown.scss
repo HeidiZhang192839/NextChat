@@ -94,10 +94,10 @@
   -ms-text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
   margin: 0;
-  color: var(--color-fg-default);
+  color: var(--black);
   background-color: var(--color-canvas-default);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.7;
   word-wrap: break-word;
 }
 
@@ -175,11 +175,10 @@
 }
 
 .markdown-body h1 {
-  margin: 0.67em 0;
-  font-weight: var(--base-text-weight-semibold, 600);
-  padding-bottom: 0.3em;
-  font-size: 2em;
-  border-bottom: 1px solid var(--color-border-muted);
+  margin: 0.75em 0 0.5em;
+  font-weight: 500;
+  font-size: 1.6em;
+  border-bottom: none;
 }
 
 .markdown-body mark {
@@ -383,10 +382,9 @@
 }
 
 .markdown-body h2 {
-  font-weight: var(--base-text-weight-semibold, 600);
-  padding-bottom: 0.3em;
-  font-size: 1.5em;
-  border-bottom: 1px solid var(--color-border-muted);
+  font-weight: 500;
+  font-size: 1.35em;
+  border-bottom: none;
 }
 
 .markdown-body h3 {
@@ -838,11 +836,12 @@
 
 .markdown-body .highlight pre,
 .markdown-body pre {
-  padding: 16px 16px 8px 16px;
+  padding: 16px 18px;
   overflow: auto;
   font-size: 85%;
-  line-height: 1.45;
-  border-radius: 6px;
+  line-height: 1.55;
+  border-radius: 16px;
+  background-color: var(--second);
   direction: ltr;
 }
 

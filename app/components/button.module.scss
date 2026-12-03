@@ -1,82 +1,119 @@
 .icon-button {
-  background-color: var(--white);
-  border-radius: 10px;
-  display: flex;
+  background-color: transparent;
+  border-radius: 999px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 14px;
+  box-sizing: border-box;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
   overflow: hidden;
   user-select: none;
   outline: none;
   border: none;
   color: var(--black);
+  -webkit-tap-highlight-color: transparent;
+
+  &:has(.icon-button-icon:only-child) {
+    padding: 0;
+    width: 40px;
+    height: 40px;
+  }
 
   &[disabled] {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: 0.45;
+  }
+
+  &:hover:not([disabled]) {
+    background-color: var(--hover-color);
+  }
+
+  &:active:not([disabled]) {
+    background-color: var(--surface-highest);
   }
 
   &.primary {
     background-color: var(--primary);
-    color: white;
+    color: var(--on-primary);
+
+    &:hover:not([disabled]) {
+      filter: brightness(0.95);
+      background-color: var(--primary);
+    }
+
+    svg {
+      filter: none !important;
+    }
 
     path {
-      fill: white !important;
+      fill: currentColor !important;
+      stroke: currentColor;
     }
   }
 
   &.danger {
-    color: rgba($color: red, $alpha: 0.8);
-    border-color: rgba($color: red, $alpha: 0.5);
-    background-color: rgba($color: red, $alpha: 0.05);
+    color: var(--danger);
+    background-color: transparent;
 
-    &:hover {
-      border-color: red;
-      background-color: rgba($color: red, $alpha: 0.1);
+    &:hover:not([disabled]) {
+      background-color: var(--danger-container);
+    }
+
+    svg {
+      filter: none !important;
     }
 
     path {
-      fill: red !important;
+      fill: currentColor !important;
     }
-  }
-
-  &:hover,
-  &:focus {
-    border-color: var(--primary);
   }
 }
 
 .shadow {
-  box-shadow: var(--card-shadow);
+  background-color: var(--second);
+  box-shadow: none;
 }
 
 .border {
   border: var(--border-in-light);
+  background-color: var(--white);
 }
 
 .icon-button-icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   display: flex;
   justify-content: center;
   align-items: center;
+  flex-shrink: 0;
 }
 
 @media only screen and (max-width: 600px) {
   .icon-button {
-    padding: 16px;
+    min-height: 42px;
+    min-width: 42px;
+    padding: 0 16px;
+
+    &:has(.icon-button-icon:only-child) {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+    }
   }
 }
 
 .icon-button-text {
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 
   &:not(:first-child) {
-    margin-left: 5px;
+    margin-left: 8px;
   }
 }

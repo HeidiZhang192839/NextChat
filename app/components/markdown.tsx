@@ -9,7 +9,6 @@ import { useRef, useState, RefObject, useEffect, useMemo } from "react";
 import { copyToClipboard, useWindowSize } from "../utils";
 import mermaid from "mermaid";
 import Locale from "../locales";
-import LoadingIcon from "../icons/three-dots.svg";
 import ReloadButtonIcon from "../icons/reload.svg";
 import React from "react";
 import { useDebouncedCallback } from "use-debounce";
@@ -384,7 +383,11 @@ export function Markdown(
         dir="auto"
       >
         {props.loading ? (
-          <LoadingIcon />
+          <div className="gemini-loading-shimmer" aria-label="Loading">
+            <span className="gemini-shimmer-line" style={{ width: "86%" }} />
+            <span className="gemini-shimmer-line" style={{ width: "68%" }} />
+            <span className="gemini-shimmer-line" style={{ width: "44%" }} />
+          </div>
         ) : (
           <>
             {thinking && (

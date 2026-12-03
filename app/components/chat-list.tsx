@@ -16,10 +16,25 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Path } from "../constant";
 import { MaskAvatar } from "./mask";
 import { Mask } from "../store/mask";
-import { useRef, useEffect } from "react";
-import { showConfirm } from "./ui-lib";
-import { useMobileScreen } from "../utils";
+import { useRef, useEffect, useState } from "react";
+import { ActionMenu, ActionMenuItem } from "./ui-lib";
 import clsx from "clsx";
+
+function MoreHorizIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  );
+}
 
 export function ChatItem(props: {
   onClick?: () => void;
@@ -36,6 +51,8 @@ export function ChatItem(props: {
   mask: Mask;
 }) {
   const draggableRef = useRef<HTMLDivElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
   useEffect(() => {
     if (props.selected && draggableRef.current) {
       draggableRef.current?.scrollIntoView({
@@ -45,6 +62,28 @@ export function ChatItem(props: {
   }, [props.selected]);
 
   const { pathname: currentPath } = useLocation();
+
+  const menuItems: ActionMenuItem[] = [
+    {
+      key: "pin",
+      label: props.pinned ? Locale.ChatItem.Unpin : Locale.ChatItem.Pin,
+      icon: <PinIcon />,
+      onClick: () => props.onTogglePin?.(),
+    },
+    ...(!props.pinned
+      ? [
+          {
+            key: "delete",
+            label: Locale.Chat.Actions.Delete,
+            icon: <DeleteIcon />,
+            danger: true,
+            dividerBefore: true,
+            onClick: () => props.onDelete?.(),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <Draggable draggableId={`${props.id}`} index={props.index}>
       {(provided) => (
@@ -79,41 +118,35 @@ export function ChatItem(props: {
             </div>
           ) : (
             <>
-              <div className={styles["chat-item-title"]}>{props.title}</div>
-              <div className={styles["chat-item-info"]}>
-                <div className={styles["chat-item-count"]}>
-                  {Locale.ChatItem.ChatItemCount(props.count)}
-                </div>
-                <div className={styles["chat-item-date"]}>{props.time}</div>
+              <div className={styles["chat-item-main"]}>
+                {props.pinned && (
+                  <span className={styles["chat-item-pin-badge"]}>
+                    <PinIcon />
+                  </span>
+                )}
+                <div className={styles["chat-item-title"]}>{props.title}</div>
               </div>
+              <button
+                type="button"
+                className={clsx(styles["chat-item-more-btn"], "no-dark")}
+                aria-label="More"
+                aria-expanded={menuOpen}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setMenuOpen(true);
+                }}
+              >
+                <MoreHorizIcon />
+              </button>
             </>
           )}
-
-          <div
-            className={clsx(styles["chat-item-pin"], {
-              [styles["chat-item-pinned"]]: props.pinned,
-            })}
-            title={props.pinned ? Locale.ChatItem.Unpin : Locale.ChatItem.Pin}
-            onClickCapture={(e) => {
-              props.onTogglePin?.();
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-          >
-            <PinIcon />
-          </div>
-
-          {!props.pinned && (
-            <div
-              className={styles["chat-item-delete"]}
-              onClickCapture={(e) => {
-                props.onDelete?.();
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
-              <DeleteIcon />
-            </div>
+          {menuOpen && (
+            <ActionMenu
+              title={props.title}
+              items={menuItems}
+              onClose={() => setMenuOpen(false)}
+            />
           )}
         </div>
       )}
@@ -132,7 +165,6 @@ export function ChatList(props: { narrow?: boolean }) {
   );
   const chatStore = useChatStore();
   const navigate = useNavigate();
-  const isMobileScreen = useMobileScreen();
 
   const onDragEnd: OnDragEndResponder = (result) => {
     const { destination, source } = result;
@@ -182,13 +214,8 @@ export function ChatList(props: { narrow?: boolean }) {
                   navigate(Path.Chat);
                   selectSession(i);
                 }}
-                onDelete={async () => {
-                  if (
-                    (!props.narrow && !isMobileScreen) ||
-                    (await showConfirm(Locale.Home.DeleteChat))
-                  ) {
-                    chatStore.deleteSession(i);
-                  }
+                onDelete={() => {
+                  chatStore.deleteSession(i);
                 }}
                 pinned={item.pinned}
                 onTogglePin={() => chatStore.togglePinSession(i)}
