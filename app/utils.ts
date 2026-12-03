@@ -16,7 +16,7 @@ import {
 } from "./constant";
 import { useAccessStore, useAppConfig } from "./store";
 import { findChannel } from "./utils/channel";
-import { ModelSize } from "./typing";
+import { DalleQuality, ModelSize } from "./typing";
 
 export function trimTopic(topic: string) {
   // Fix an issue where double quotes still show in the Indonesian language
@@ -362,7 +362,22 @@ export function isDalle3(model: string) {
   return "dall-e-3" === model;
 }
 
+// models served by /v1/images/generations
+export function isImageApiModel(model: string) {
+  return /dall-e|gpt-image|imagen|flux|seedream/i.test(model);
+}
+
+// models that answer chat requests with images, e.g. gemini-2.5-flash-image
+export function isChatImageModel(model: string) {
+  return !isImageApiModel(model) && /-image\b/i.test(model);
+}
+
+export function isImageModel(model: string) {
+  return isImageApiModel(model) || isChatImageModel(model);
+}
+
 export function getTimeoutMSByModel(model: string) {
+  if (isImageModel(model)) return REQUEST_TIMEOUT_MS_FOR_THINKING;
   model = model.toLowerCase();
   if (
     model.startsWith("dall-e") ||
@@ -380,6 +395,12 @@ export function getModelSizes(model: string): ModelSize[] {
   if (isDalle3(model)) {
     return ["1024x1024", "1792x1024", "1024x1792"];
   }
+  if (model === "dall-e-2") {
+    return ["1024x1024", "512x512", "256x256"];
+  }
+  if (/gpt-image/i.test(model)) {
+    return ["auto", "1024x1024", "1536x1024", "1024x1536"];
+  }
   if (model.toLowerCase().includes("cogview")) {
     return [
       "1024x1024",
@@ -396,6 +417,17 @@ export function getModelSizes(model: string): ModelSize[] {
 
 export function supportsCustomSize(model: string): boolean {
   return getModelSizes(model).length > 0;
+}
+
+export function getModelQualities(model: string): DalleQuality[] {
+  if (isDalle3(model)) return ["standard", "hd"];
+  if (/gpt-image/i.test(model)) return ["auto", "low", "medium", "high"];
+  return [];
+}
+
+// the saved option if this model accepts it, else the model's first option
+export function pickImageOption<T>(options: T[], value?: T) {
+  return value !== undefined && options.includes(value) ? value : options[0];
 }
 
 export function fetch(

@@ -9,10 +9,21 @@ export interface RequestMessage {
 }
 
 export type DalleSize = "1024x1024" | "1792x1024" | "1024x1792";
-export type DalleQuality = "standard" | "hd";
+export type DalleQuality =
+  | "standard"
+  | "hd"
+  | "auto"
+  | "low"
+  | "medium"
+  | "high";
 export type DalleStyle = "vivid" | "natural";
 
 export type ModelSize =
+  | "auto"
+  | "256x256"
+  | "512x512"
+  | "1536x1024"
+  | "1024x1536"
   | "1024x1024"
   | "1792x1024"
   | "1024x1792"

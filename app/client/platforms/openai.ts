@@ -19,9 +19,8 @@ import {
 import { collectModelsWithDefaultModel } from "@/app/utils/model";
 import {
   preProcessImageContent,
-  uploadImage,
-  base64Image2Blob,
   streamWithThink,
+  toImageContent,
 } from "@/app/utils/chat";
 import { cloudflareAIGatewayUrl } from "@/app/utils/cloudflare";
 import {
@@ -47,7 +46,12 @@ import {
   getMessageTextContent,
   isVisionModel,
   isFileModel,
-  isDalle3 as _isDalle3,
+  isDalle3,
+  isImageApiModel,
+  isChatImageModel,
+  getModelSizes,
+  getModelQualities,
+  pickImageOption,
   getTimeoutMSByModel,
 } from "@/app/utils";
 import { fetch } from "@/app/utils/stream";
@@ -75,16 +79,38 @@ export interface RequestPayload {
   top_p: number;
   max_tokens?: number;
   max_completion_tokens?: number;
+  modalities?: string[];
 }
 
 export interface DalleRequestPayload {
   model: string;
   prompt: string;
-  response_format: "url" | "b64_json";
+  response_format?: "url" | "b64_json";
   n: number;
-  size: ModelSize;
-  quality: DalleQuality;
-  style: DalleStyle;
+  size?: ModelSize;
+  quality?: DalleQuality;
+  style?: DalleStyle;
+}
+
+// images endpoint payload with only the options this model accepts
+export function imagePayload(
+  model: string,
+  prompt: string,
+  config: { size?: ModelSize; quality?: DalleQuality; style?: DalleStyle },
+): DalleRequestPayload {
+  const size = pickImageOption(getModelSizes(model), config.size);
+  const quality = pickImageOption(getModelQualities(model), config.quality);
+  return {
+    model,
+    prompt,
+    n: 1,
+    ...(size && { size }),
+    ...(quality && { quality }),
+    ...(isDalle3(model) && { style: config.style ?? "vivid" }),
+    // URLs are only valid for 60 minutes, so ask for b64_json and cache the image.
+    // gpt-image models always return b64_json and reject this parameter
+    ...(!/gpt-image/i.test(model) && { response_format: "b64_json" as const }),
+  };
 }
 
 export class ChatGPTApi implements LLMApi {
@@ -133,24 +159,44 @@ export class ChatGPTApi implements LLMApi {
     if (res.error) {
       return "```\n" + JSON.stringify(res, null, 4) + "\n```";
     }
-    // dalle3 model return url, using url create image message
-    if (res.data) {
-      let url = res.data?.at(0)?.url ?? "";
-      const b64_json = res.data?.at(0)?.b64_json ?? "";
-      if (!url && b64_json) {
-        // uploadImage
-        url = await uploadImage(base64Image2Blob(b64_json, "image/png"));
-      }
-      return [
-        {
-          type: "image_url",
-          image_url: {
-            url,
-          },
-        },
-      ];
+    // images endpoint: data is a list of { url } or { b64_json }
+    if (Array.isArray(res.data)) {
+      return toImageContent(
+        "",
+        res.data
+          .map((d: any) =>
+            d?.b64_json ? `data:image/png;base64,${d.b64_json}` : d?.url,
+          )
+          .filter(Boolean),
+      );
     }
-    return res.choices?.at(0)?.message?.content ?? res;
+    const message = res.choices?.at(0)?.message;
+    const images = Array.isArray(message?.images)
+      ? message.images
+          .map((i: any) => i?.image_url?.url ?? i?.url)
+          .filter(Boolean)
+      : [];
+    // chat image models put images in message.images or as markdown data urls
+    if (typeof message?.content === "string" || images.length > 0) {
+      const text =
+        typeof message.content === "string"
+          ? message.content
+          : Array.isArray(message.content)
+          ? message.content
+              .map((p: any) => (p?.type === "text" ? p.text : ""))
+              .filter(Boolean)
+              .join("\n")
+          : "";
+      const contentImages = Array.isArray(message.content)
+        ? message.content
+            .map((p: any) =>
+              p?.type === "image_url" ? p?.image_url?.url : undefined,
+            )
+            .filter(Boolean)
+        : [];
+      return toImageContent(text, [...contentImages, ...images]);
+    }
+    return message?.content ?? res;
   }
 
   async speech(options: SpeechOptions): Promise<ArrayBuffer> {
@@ -203,25 +249,21 @@ export class ChatGPTApi implements LLMApi {
 
     let requestPayload: RequestPayload | DalleRequestPayload;
 
-    const isDalle3 = _isDalle3(options.config.model);
+    const isImageApi = isImageApiModel(options.config.model);
+    const isChatImage = isChatImageModel(options.config.model);
     const isO1OrO3 =
       options.config.model.startsWith("o1") ||
       options.config.model.startsWith("o3") ||
       options.config.model.startsWith("o4-mini");
-    if (isDalle3) {
+    if (isImageApi) {
       const prompt = getMessageTextContent(
         options.messages.slice(-1)?.pop() as any,
       );
-      requestPayload = {
-        model: options.config.model,
+      requestPayload = imagePayload(
+        options.config.model,
         prompt,
-        // URLs are only valid for 60 minutes after the image has been generated.
-        response_format: "b64_json", // using b64_json, and save image in CacheStorage
-        n: 1,
-        size: options.config?.size ?? "1024x1024",
-        quality: options.config?.quality ?? "standard",
-        style: options.config?.style ?? "vivid",
-      };
+        options.config,
+      );
     } else {
       const visionModel = isVisionModel(
         options.config.model,
@@ -270,11 +312,17 @@ export class ChatGPTApi implements LLMApi {
       if (visionModel && !isO1OrO3) {
         requestPayload["max_tokens"] = Math.max(modelConfig.max_tokens, 4000);
       }
+
+      // openrouter-style relays only return images when asked to
+      if (isChatImage) {
+        requestPayload["modalities"] = ["image", "text"];
+      }
     }
 
     console.log("[Request] openai payload: ", requestPayload);
 
-    const shouldStream = !isDalle3 && !!options.config.stream;
+    // images arrive whole as base64, so image models don't stream
+    const shouldStream = !isImageApi && !isChatImage && !!options.config.stream;
     const controller = new AbortController();
     options.onController?.(controller);
 
@@ -311,13 +359,13 @@ export class ChatGPTApi implements LLMApi {
             model?.provider?.providerName === ServiceProvider.Azure,
         );
         chatPath = this.path(
-          (isDalle3 ? Azure.ImagePath : Azure.ChatPath)(
+          (isImageApi ? Azure.ImagePath : Azure.ChatPath)(
             (model?.displayName ?? model?.name) as string,
             useCustomConfig ? useAccessStore.getState().azureApiVersion : "",
           ),
         );
       } else {
-        const path = isDalle3 ? OpenaiPath.ImagePath : OpenaiPath.ChatPath;
+        const path = isImageApi ? OpenaiPath.ImagePath : OpenaiPath.ChatPath;
         chatPath = channel ? channelPath(channel, path) : this.path(path);
       }
       if (shouldStream) {

@@ -197,6 +197,39 @@ export function uploadImage(file: Blob): Promise<string> {
     });
 }
 
+// generated images arrive as base64; store them in the image cache so the
+// chat history keeps a short url instead of megabytes of text
+function cacheImage(url: string) {
+  const match = url.match(/^data:(image\/[\w.+-]+);base64,(.+)$/s);
+  return match ? uploadImage(base64Image2Blob(match[2], match[1])) : url;
+}
+
+const MARKDOWN_DATA_IMAGE = /!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+
+// a reply as image parts: markdown data-url images in the text plus imageUrls
+export async function toImageContent(
+  text: string,
+  imageUrls: string[] = [],
+): Promise<string | MultimodalContent[]> {
+  const urls = [...imageUrls];
+  const rest = text
+    .replace(MARKDOWN_DATA_IMAGE, (_, url) => {
+      urls.push(url);
+      return "";
+    })
+    .trim();
+  if (urls.length === 0) return text;
+  text = rest;
+  const parts: MultimodalContent[] = text ? [{ type: "text", text }] : [];
+  for (const url of urls) {
+    parts.push({
+      type: "image_url",
+      image_url: { url: await cacheImage(url) },
+    });
+  }
+  return parts;
+}
+
 export function removeImage(imageUrl: string) {
   return fetch(imageUrl, {
     method: "DELETE",

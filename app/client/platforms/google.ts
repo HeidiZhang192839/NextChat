@@ -25,8 +25,9 @@ import {
   isFileModel,
   isVisionModel,
   getTimeoutMSByModel,
+  isChatImageModel,
 } from "@/app/utils";
-import { preProcessImageContent } from "@/app/utils/chat";
+import { preProcessImageContent, toImageContent } from "@/app/utils/chat";
 import { nanoid } from "nanoid";
 import { RequestPayload } from "./openai";
 import { fetch } from "@/app/utils/stream";
@@ -62,7 +63,7 @@ export class GeminiProApi implements LLMApi {
 
     return chatPath;
   }
-  extractMessage(res: any) {
+  async extractMessage(res: any) {
     console.log("[Response] gemini-pro response: ", res);
 
     const getTextFromParts = (parts: any[]) => {
@@ -81,12 +82,21 @@ export class GeminiProApi implements LLMApi {
       });
     }
 
-    return (
+    const text =
       getTextFromParts(res?.candidates?.at(0)?.content?.parts) ||
       content || //getTextFromParts(res?.at(0)?.candidates?.at(0)?.content?.parts) ||
       res?.error?.message ||
-      ""
-    );
+      "";
+
+    // image models return images as inlineData parts; thought parts are drafts
+    const parts = res?.candidates?.at(0)?.content?.parts;
+    const images = (Array.isArray(parts) ? parts : [])
+      .filter((part) => part?.inlineData?.data && !part.thought)
+      .map(
+        (part) =>
+          `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`,
+      );
+    return images.length > 0 ? toImageContent(text, images) : text;
   }
   speech(options: SpeechOptions): Promise<ArrayBuffer> {
     throw new Error("Method not implemented.");
@@ -176,6 +186,9 @@ export class GeminiProApi implements LLMApi {
         maxOutputTokens: modelConfig.max_tokens,
         topP: modelConfig.top_p,
         // "topK": modelConfig.top_k,
+        ...(isChatImageModel(modelConfig.model) && {
+          responseModalities: ["TEXT", "IMAGE"],
+        }),
       },
       safetySettings: [
         {
@@ -197,7 +210,9 @@ export class GeminiProApi implements LLMApi {
       ],
     };
 
-    let shouldStream = !!options.config.stream;
+    // images arrive whole as base64, so image models don't stream
+    let shouldStream =
+      !!options.config.stream && !isChatImageModel(modelConfig.model);
     const controller = new AbortController();
     options.onController?.(controller);
     try {
@@ -326,8 +341,9 @@ export class GeminiProApi implements LLMApi {
             ),
           );
         }
-        const message = apiClient.extractMessage(resJson);
-        options.onFinish(message, res);
+        const message = await apiClient.extractMessage(resJson);
+        // image replies are content parts, like the openai image path
+        options.onFinish(message as string, res);
       }
     } catch (e) {
       console.log("[Request] failed to make a chat request", e);
