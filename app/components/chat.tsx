@@ -2188,6 +2188,7 @@ function _Chat() {
                                   className={clsx(
                                     styles["msg-action-btn"],
                                     styles["msg-action-pill"],
+                                    "no-dark",
                                   )}
                                   onClick={() => onUserStop(message.id ?? i)}
                                 >
@@ -2205,6 +2206,7 @@ function _Chat() {
                                         className={clsx(
                                           styles["msg-action-btn"],
                                           styles["msg-action-pill"],
+                                          "no-dark",
                                         )}
                                         onClick={() => onContinue(message)}
                                         title={Locale.Chat.Actions.Continue}
@@ -2266,7 +2268,10 @@ function _Chat() {
                                   {!isUser && config.ttsConfig.enable && (
                                     <button
                                       type="button"
-                                      className={styles["msg-action-btn"]}
+                                      className={clsx(
+                                        styles["msg-action-btn"],
+                                        "no-dark",
+                                      )}
                                       onClick={() =>
                                         openaiSpeech(
                                           getMessageTextContent(message),

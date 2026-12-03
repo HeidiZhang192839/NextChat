@@ -194,18 +194,18 @@
   }
 }
 
-/* Message footer actions — quiet Gemini style, generous touch targets */
+/* Message footer actions — clear visibility and generous touch targets */
 .chat-message-footer {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin-top: 6px;
-  opacity: 0.55;
+  gap: 4px;
+  margin-top: 8px;
+  opacity: 0.85;
   transition: opacity 0.15s ease;
 
   @media only screen and (max-width: 600px) {
-    opacity: 0.72;
-    gap: 4px;
+    opacity: 0.9;
+    gap: 6px;
     margin-top: 8px;
   }
 }
@@ -219,9 +219,9 @@
 }
 
 .msg-action-btn {
-  min-width: 36px;
-  height: 36px;
-  padding: 0 8px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -231,15 +231,21 @@
   justify-content: center;
   gap: 6px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
+  svg {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+  }
+
   @media only screen and (max-width: 600px) {
-    min-width: 40px;
-    height: 40px;
-    padding: 0 10px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0 11px;
   }
 
   &:hover {

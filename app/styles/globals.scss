@@ -74,7 +74,8 @@
   /* Stroke */
   --border-in-light: 1px solid rgba(255, 255, 255, 0.08);
 
-  div:not(.no-dark) > svg {
+  div:not(.no-dark) > svg,
+  button:not(.no-dark) > svg {
     filter: invert(0.84);
   }
 }
@@ -99,7 +100,7 @@
   --sidebar-width: 280px;
   --window-content-width: calc(100% - var(--sidebar-width));
   --message-max-width: 100%;
-  --chat-column-max-width: 780px;
+  --chat-column-max-width: 960px;
   --full-height: 100%;
 }
 
