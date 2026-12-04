@@ -208,7 +208,8 @@ function Screen() {
   const backgroundInteraction: InteractionType | null =
     !hasCustomBg &&
     config.enableInteraction !== false &&
-    (config.interactionMode ?? "always") === "always"
+    (config.interactionMode ?? "always") === "always" &&
+    config.interactionType !== "minesweeper"
       ? config.interactionType ?? "water"
       : null;
 

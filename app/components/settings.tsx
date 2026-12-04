@@ -1195,10 +1195,13 @@ export function Settings() {
                   aria-label={Locale.Settings.Interaction.Type.Title}
                   value={config.interactionType ?? "water"}
                   onChange={(e) => {
-                    updateConfig(
-                      (config) =>
-                        (config.interactionType = e.target.value as any),
-                    );
+                    const nextType = e.target.value as any;
+                    updateConfig((config) => {
+                      config.interactionType = nextType;
+                      if (nextType === "minesweeper") {
+                        config.interactionMode = "waiting";
+                      }
+                    });
                   }}
                 >
                   <option value="water">
@@ -1207,31 +1210,36 @@ export function Settings() {
                   <option value="bubble">
                     {Locale.Settings.Interaction.Type.Bubble}
                   </option>
+                  <option value="minesweeper">
+                    {Locale.Settings.Interaction.Type.Minesweeper}
+                  </option>
                 </Select>
               </ListItem>
 
-              <ListItem
-                title={Locale.Settings.Interaction.Mode.Title}
-                subTitle={Locale.Settings.Interaction.Mode.SubTitle}
-              >
-                <Select
-                  aria-label={Locale.Settings.Interaction.Mode.Title}
-                  value={config.interactionMode ?? "always"}
-                  onChange={(e) => {
-                    updateConfig(
-                      (config) =>
-                        (config.interactionMode = e.target.value as any),
-                    );
-                  }}
+              {config.interactionType !== "minesweeper" && (
+                <ListItem
+                  title={Locale.Settings.Interaction.Mode.Title}
+                  subTitle={Locale.Settings.Interaction.Mode.SubTitle}
                 >
-                  <option value="always">
-                    {Locale.Settings.Interaction.Mode.Always}
-                  </option>
-                  <option value="waiting">
-                    {Locale.Settings.Interaction.Mode.Waiting}
-                  </option>
-                </Select>
-              </ListItem>
+                  <Select
+                    aria-label={Locale.Settings.Interaction.Mode.Title}
+                    value={config.interactionMode ?? "always"}
+                    onChange={(e) => {
+                      updateConfig(
+                        (config) =>
+                          (config.interactionMode = e.target.value as any),
+                      );
+                    }}
+                  >
+                    <option value="always">
+                      {Locale.Settings.Interaction.Mode.Always}
+                    </option>
+                    <option value="waiting">
+                      {Locale.Settings.Interaction.Mode.Waiting}
+                    </option>
+                  </Select>
+                </ListItem>
+              )}
             </>
           )}
 

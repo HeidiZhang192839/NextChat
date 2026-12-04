@@ -265,16 +265,27 @@ const en: LocaleType = {
       Refill: "New Sheet",
       Hide: "Hide",
     },
+    Minesweeper: {
+      Mines: "Mines left",
+      Time: "Elapsed time",
+      Restart: "Restart",
+      Dig: "Dig",
+      Flag: "Flag",
+      Won: "Cleared! Tap the smiley to play again",
+      Lost: "Boom! Tap the smiley to retry",
+      Hint: "Click to dig · Right-click or long-press to flag · Click numbers to chord",
+    },
     Interaction: {
       Enable: {
         Title: "Interactive Effects",
-        SubTitle: "Enable water droplets or bubble wrap interaction",
+        SubTitle: "Enable water droplets, bubble wrap, or waiting minesweeper",
       },
       Type: {
         Title: "Interaction Type",
         SubTitle: "Choose which interactive effect to use",
         Water: "Water Droplets",
         Bubble: "Bubble Wrap",
+        Minesweeper: "Minesweeper (Waiting Only)",
       },
       Mode: {
         Title: "Display Mode",

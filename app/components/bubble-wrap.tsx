@@ -6,6 +6,7 @@ import clsx from "clsx";
 import Locale from "../locales";
 import type { InteractionType } from "../store/config";
 import { GyroBalls } from "./gyro-balls";
+import { Minesweeper } from "./minesweeper";
 import styles from "./bubble-wrap.module.scss";
 
 interface Bubble {
@@ -717,6 +718,8 @@ export function WaitingInteractionOverlay(props: {
       aria-label={
         type === "bubble"
           ? Locale.Settings.Interaction.Type.Bubble
+          : type === "minesweeper"
+          ? Locale.Settings.Interaction.Type.Minesweeper
           : Locale.Settings.Interaction.Type.Water
       }
     >
@@ -730,6 +733,8 @@ export function WaitingInteractionOverlay(props: {
               setTotalCount(total);
             }}
           />
+        ) : type === "minesweeper" ? (
+          <Minesweeper dark={dark} muted={muted} resetSignal={resetSignal} />
         ) : (
           <GyroBalls muted={muted} dark={dark} />
         )}

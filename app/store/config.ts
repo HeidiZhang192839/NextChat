@@ -84,7 +84,7 @@ export enum Theme {
   Light = "light",
 }
 
-export type InteractionType = "water" | "bubble";
+export type InteractionType = "water" | "bubble" | "minesweeper";
 export type InteractionMode = "always" | "waiting";
 
 const config = getClientConfig();

@@ -1958,7 +1958,8 @@ function _Chat() {
     !hasStreamingAnswer;
   const showWaitingInteraction =
     config.enableInteraction !== false &&
-    config.interactionMode === "waiting" &&
+    (config.interactionMode === "waiting" ||
+      config.interactionType === "minesweeper") &&
     isStreamingAssistant &&
     !hasStreamingAnswer &&
     dismissedBubbleWrapId !== lastSessionMsg.id;

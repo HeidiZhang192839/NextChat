@@ -261,16 +261,27 @@ const cn = {
       Refill: "换一张",
       Hide: "收起",
     },
+    Minesweeper: {
+      Mines: "剩余地雷",
+      Time: "用时",
+      Restart: "重新开始",
+      Dig: "挖开",
+      Flag: "插旗",
+      Won: "排雷成功！点笑脸再来一局",
+      Lost: "踩到雷啦！点笑脸重新开始",
+      Hint: "左键挖开 · 右键或长按插旗 · 点数字可快开",
+    },
     Interaction: {
       Enable: {
         Title: "趣味交互",
-        SubTitle: "开启水珠或泡泡纸物理交互效果",
+        SubTitle: "开启水珠、泡泡纸或等待扫雷互动",
       },
       Type: {
         Title: "交互类型",
         SubTitle: "选择喜欢的交互效果",
         Water: "水珠",
         Bubble: "泡泡纸",
+        Minesweeper: "扫雷（仅等待时）",
       },
       Mode: {
         Title: "显示模式",
