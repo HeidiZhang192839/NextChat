@@ -224,9 +224,9 @@ function BubbleWrapCanvas(props: {
         input.setAttribute("aria-hidden", "true");
         input.tabIndex = -1;
         // Isolate the native switch from globals.scss's custom checkbox styles.
-        // Keep a renderer, but never place the switch itself under the finger.
+        // Keep it rendered with native dimensions and opacity: 0 (visibility: hidden suppresses iOS Taptic feedback).
         input.style.cssText =
-          "all: initial; appearance: auto; position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; pointer-events: none;";
+          "all: initial; appearance: auto; -webkit-appearance: auto; position: fixed; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none;";
         input.addEventListener("click", (e) => e.stopPropagation());
         hapticLabel.appendChild(input);
         hapticSwitch = input;
