@@ -32,7 +32,7 @@ import {
 } from "./ui-lib";
 import Locale from "../locales";
 import { useAccessStore, useAppConfig } from "../store";
-import { Channel, ChannelType } from "../store/config";
+import { Channel, ChannelType, ChannelSpoofPreset } from "../store/config";
 import { ApiPath, OPENAI_BASE_URL, OpenaiPath } from "../constant";
 import { getClientConfig } from "../config/client";
 import { collectModels } from "../utils/model";
@@ -49,6 +49,12 @@ import {
   validateChannelName,
 } from "../utils/channel";
 import { OpenAIListModelResponse } from "../client/platforms/openai";
+
+import {
+  isPromptCacheEnabled,
+  validateCustomHeaders,
+  validateCustomBody,
+} from "../utils/channel-spoof";
 
 type GeminiListModelResponse = {
   models: { name: string; supportedGenerationMethods?: string[] }[];
@@ -181,6 +187,14 @@ function EditChannelModal(props: { channel: Channel; onClose: () => void }) {
     if (!url) {
       return showToast(Locale.Settings.Channel.EditModal.UrlError);
     }
+    if (draft.spoofPreset && draft.spoofPreset !== "none") {
+      if (validateCustomHeaders(draft.customHeaders)) {
+        return showToast(Locale.Settings.Channel.EditModal.CustomHeadersError);
+      }
+      if (validateCustomBody(draft.customBody)) {
+        return showToast(Locale.Settings.Channel.EditModal.CustomBodyError);
+      }
+    }
     const channel = { ...draft, name, url };
     const exists = others.length < config.channels.length;
     config.update((config) => {
@@ -269,6 +283,83 @@ function EditChannelModal(props: { channel: Channel; onClose: () => void }) {
               }
             />
           </ListItem>
+          <ListItem
+            title={Locale.Settings.Channel.EditModal.SpoofPreset}
+            subTitle={
+              !getClientConfig()?.isApp &&
+              !channelUsesProxy(draft) &&
+              draft.spoofPreset &&
+              draft.spoofPreset !== "none"
+                ? Locale.Settings.Channel.EditModal.SpoofProxyHint
+                : undefined
+            }
+          >
+            <Select
+              aria-label={Locale.Settings.Channel.EditModal.SpoofPreset}
+              value={draft.spoofPreset ?? "none"}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  spoofPreset: e.target.value as ChannelSpoofPreset,
+                })
+              }
+            >
+              <option value="none">
+                {Locale.Settings.Channel.EditModal.SpoofNone}
+              </option>
+              <option value="antigravity">Antigravity (agy)</option>
+              <option value="claude-code">Claude Code</option>
+              <option value="custom">
+                {Locale.Settings.Channel.EditModal.SpoofCustom}
+              </option>
+            </Select>
+          </ListItem>
+          <ListItem title={Locale.Settings.Channel.EditModal.PromptCache}>
+            <input
+              type="checkbox"
+              checked={isPromptCacheEnabled(draft)}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  enablePromptCache: e.currentTarget.checked,
+                })
+              }
+            />
+          </ListItem>
+          {draft.spoofPreset && draft.spoofPreset !== "none" && (
+            <>
+              <ListItem
+                title={Locale.Settings.Channel.EditModal.CustomHeaders}
+                subTitle={Locale.Settings.Channel.EditModal.CustomHeadersHint}
+              >
+                <textarea
+                  className={styles["channel-json"]}
+                  aria-label={Locale.Settings.Channel.EditModal.CustomHeaders}
+                  value={draft.customHeaders ?? ""}
+                  placeholder={
+                    "User-Agent: my-client\nx-client-name: my-client"
+                  }
+                  onChange={(e) =>
+                    setDraft({ ...draft, customHeaders: e.currentTarget.value })
+                  }
+                />
+              </ListItem>
+              <ListItem
+                title={Locale.Settings.Channel.EditModal.CustomBody}
+                subTitle={Locale.Settings.Channel.EditModal.CustomBodyHint}
+              >
+                <textarea
+                  className={styles["channel-json"]}
+                  aria-label={Locale.Settings.Channel.EditModal.CustomBody}
+                  value={draft.customBody ?? ""}
+                  placeholder="{}"
+                  onChange={(e) =>
+                    setDraft({ ...draft, customBody: e.currentTarget.value })
+                  }
+                />
+              </ListItem>
+            </>
+          )}
           {!getClientConfig()?.isApp && (
             <ListItem
               title={Locale.Settings.Channel.EditModal.UseProxy}

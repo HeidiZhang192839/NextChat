@@ -1,6 +1,7 @@
 import { Azure, DEFAULT_MODELS, ServiceProvider } from "../constant";
 import { Channel, normalizeChannels, useAppConfig } from "../store/config";
 import { getClientConfig } from "../config/client";
+import { getSpoofHeaders } from "./channel-spoof";
 
 // channel models are registered as custom models whose provider is the channel name
 export function findChannel(providerName?: string) {
@@ -84,7 +85,10 @@ export function channelPath(channel: Channel, path: string) {
     : `/api/proxy/${path}`;
 }
 
-export function channelHeaders(channel: Channel): Record<string, string> {
+export function channelHeaders(
+  channel: Channel,
+  options?: { sessionId?: string },
+): Record<string, string> {
   const key = channel.apiKey.trim();
   const auth: Record<string, string> = {
     openai: { Authorization: `Bearer ${key}` },
@@ -92,10 +96,18 @@ export function channelHeaders(channel: Channel): Record<string, string> {
     anthropic: { "x-api-key": key, "anthropic-version": "2023-06-01" },
     google: { "x-goog-api-key": key },
   }[channel.type ?? "openai"];
+  const spoofHeaders = getSpoofHeaders(channel, options?.sessionId);
+  const extraHeaders =
+    !getClientConfig()?.isApp &&
+    channelUsesProxy(channel) &&
+    Object.keys(spoofHeaders).length > 0
+      ? { "X-Proxy-Headers": JSON.stringify(spoofHeaders) }
+      : spoofHeaders;
   return {
     "Content-Type": "application/json",
     Accept: "application/json",
     ...auth,
     "X-Base-URL": channelBaseUrl(channel),
+    ...extraHeaders,
   };
 }

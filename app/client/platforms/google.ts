@@ -33,6 +33,10 @@ import { RequestPayload } from "./openai";
 import { fetch } from "@/app/utils/stream";
 import { checkApiResponse } from "@/app/utils/api-page";
 import { channelHeaders, channelPath, findChannel } from "@/app/utils/channel";
+import {
+  applyGoogleSpoofPayload,
+  isPromptCacheEnabled,
+} from "@/app/utils/channel-spoof";
 
 export class GeminiProApi implements LLMApi {
   path(path: string, shouldStream = false): string {
@@ -106,9 +110,31 @@ export class GeminiProApi implements LLMApi {
     const apiClient = this;
     let multimodal = false;
 
+    const modelConfig = {
+      ...useAppConfig.getState().modelConfig,
+      ...useChatStore.getState().currentSession().mask.modelConfig,
+      ...{
+        model: options.config.model,
+      },
+    };
+    const sessionId = useChatStore.getState().currentSession().id;
+    const channel = findChannel(
+      options.config.providerName ?? modelConfig.providerName,
+    );
+    const optimizePayload =
+      channel &&
+      (isPromptCacheEnabled(channel) ||
+        (channel.spoofPreset && channel.spoofPreset !== "none"));
+    const systemTexts = optimizePayload
+      ? options.messages
+          .filter((message) => message.role === "system")
+          .map(getMessageTextContent)
+      : [];
+
     // try get base64image from local cache image_url
     const _messages: ChatOptions["messages"] = [];
     for (const v of options.messages) {
+      if (optimizePayload && v.role === "system") continue;
       const content = await preProcessImageContent(v.content);
       _messages.push({ role: v.role, content });
     }
@@ -169,14 +195,7 @@ export class GeminiProApi implements LLMApi {
 
     const accessStore = useAccessStore.getState();
 
-    const modelConfig = {
-      ...useAppConfig.getState().modelConfig,
-      ...useChatStore.getState().currentSession().mask.modelConfig,
-      ...{
-        model: options.config.model,
-      },
-    };
-    const requestPayload = {
+    let requestPayload = {
       contents: messages,
       generationConfig: {
         // stopSequences: [
@@ -210,6 +229,14 @@ export class GeminiProApi implements LLMApi {
       ],
     };
 
+    if (channel && optimizePayload) {
+      requestPayload = applyGoogleSpoofPayload(
+        requestPayload,
+        systemTexts,
+        channel,
+      );
+    }
+
     // images arrive whole as base64, so image models don't stream
     let shouldStream =
       !!options.config.stream && !isChatImageModel(modelConfig.model);
@@ -217,9 +244,6 @@ export class GeminiProApi implements LLMApi {
     options.onController?.(controller);
     try {
       // https://github.com/google-gemini/cookbook/blob/main/quickstarts/rest/Streaming_REST.ipynb
-      const channel = findChannel(
-        options.config.providerName ?? modelConfig.providerName,
-      );
       const chatPath = channel
         ? channelPath(
             channel,
@@ -228,7 +252,7 @@ export class GeminiProApi implements LLMApi {
           )
         : this.path(Google.ChatPath(modelConfig.model), shouldStream);
       const headers = channel
-        ? channelHeaders(channel)
+        ? channelHeaders(channel, { sessionId })
         : getHeaders(false, options.config.providerName);
 
       const chatPayload = {

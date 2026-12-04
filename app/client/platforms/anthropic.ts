@@ -16,6 +16,10 @@ import { RequestPayload } from "./openai";
 import { fetch } from "@/app/utils/stream";
 import { checkApiResponse } from "@/app/utils/api-page";
 import { channelHeaders, channelPath, findChannel } from "@/app/utils/channel";
+import {
+  applyAnthropicSpoofPayload,
+  isPromptCacheEnabled,
+} from "@/app/utils/channel-spoof";
 
 export type MultiBlockContent = {
   type: "image" | "text" | "document";
@@ -103,6 +107,20 @@ export class ClaudeApi implements LLMApi {
       },
     };
 
+    const sessionId = useChatStore.getState().currentSession().id;
+    const channel = findChannel(
+      options.config.providerName ?? modelConfig.providerName,
+    );
+    const optimizePayload =
+      channel &&
+      (isPromptCacheEnabled(channel) ||
+        (channel.spoofPreset && channel.spoofPreset !== "none"));
+    const systemTexts = optimizePayload
+      ? options.messages
+          .filter((message) => message.role === "system")
+          .map(getMessageTextContent)
+      : [];
+
     // try get base64image from local cache image_url
     const messages: ChatOptions["messages"] = [];
     const fileModel = isFileModel(
@@ -110,6 +128,7 @@ export class ClaudeApi implements LLMApi {
       options.config.providerName,
     );
     for (const v of options.messages) {
+      if (optimizePayload && v.role === "system") continue;
       const content = await preProcessImageContent(v.content, fileModel);
       messages.push({ role: v.role, content });
     }
@@ -198,7 +217,7 @@ export class ClaudeApi implements LLMApi {
       });
     }
 
-    const requestBody: AnthropicChatRequest = {
+    let requestBody: AnthropicChatRequest = {
       messages: prompt,
       stream: shouldStream,
 
@@ -210,14 +229,19 @@ export class ClaudeApi implements LLMApi {
       top_k: 5,
     };
 
-    const channel = findChannel(
-      options.config.providerName ?? modelConfig.providerName,
-    );
+    if (channel && optimizePayload) {
+      requestBody = applyAnthropicSpoofPayload(
+        requestBody,
+        systemTexts,
+        channel,
+        sessionId,
+      );
+    }
     const path = channel
       ? channelPath(channel, Anthropic.ChatPath)
       : this.path(Anthropic.ChatPath);
     const headers = channel
-      ? channelHeaders(channel)
+      ? channelHeaders(channel, { sessionId })
       : {
           ...getHeaders(false, options.config.providerName),
           "anthropic-version": accessStore.anthropicApiVersion,

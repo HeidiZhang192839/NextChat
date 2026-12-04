@@ -474,6 +474,20 @@ const en: LocaleType = {
         UrlSubTitle: "Base URL of the API, without the request path",
         ApiVersion: "API Version",
         ApiKey: "API Key",
+        SpoofPreset: "Request Spoofing",
+        SpoofNone: "None",
+        SpoofCustom: "Custom",
+        SpoofProxyHint:
+          "Enable the proxy so the server can send headers such as User-Agent",
+        PromptCache: "Prompt Cache Optimization",
+        CustomHeaders: "Custom Headers",
+        CustomHeadersHint:
+          "Key: Value lines or a JSON object; overrides preset headers",
+        CustomBody: "Custom Request Body JSON",
+        CustomBodyHint:
+          "Optional JSON object, shallowly merged into chat requests",
+        CustomHeadersError: "Invalid custom headers JSON; enter a JSON object",
+        CustomBodyError: "Invalid custom body JSON; enter a JSON object",
         UseProxy: "Use Proxy",
         UseProxySubTitle:
           "Send requests through the site's server to avoid CORS. Turn off for local addresses (e.g. 127.0.0.1) so the browser calls them directly",

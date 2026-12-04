@@ -127,3 +127,12 @@
     opacity: 0.6;
   }
 }
+
+.channel-json {
+  width: 280px;
+  max-width: 100%;
+  min-height: 88px;
+  box-sizing: border-box;
+  resize: vertical;
+  font-family: monospace;
+}

@@ -31,6 +31,11 @@ export enum SubmitKey {
 }
 
 export type ChannelType = "openai" | "anthropic" | "google" | "azure";
+export type ChannelSpoofPreset =
+  | "none"
+  | "antigravity"
+  | "claude-code"
+  | "custom";
 
 // an endpoint added in 模型&渠道管理
 export type Channel = {
@@ -41,6 +46,10 @@ export type Channel = {
   models: string[];
   type?: ChannelType; // missing on channels saved before types existed, means "openai"
   apiVersion?: string; // azure only
+  spoofPreset?: ChannelSpoofPreset;
+  enablePromptCache?: boolean;
+  customHeaders?: string;
+  customBody?: string;
   useProxy?: boolean; // web only, missing means on unless the url is local
 };
 

@@ -1,4 +1,5 @@
 "use client";
+import { applyOpenAISpoofPayload } from "@/app/utils/channel-spoof";
 // azure and openai, using same models. so using same LLMApi.
 import {
   ApiPath,
@@ -327,8 +328,16 @@ export class ChatGPTApi implements LLMApi {
     options.onController?.(controller);
 
     const channel = findChannel(modelConfig.providerName);
+    const sessionId = useChatStore.getState().currentSession().id;
+    if (!isImageApi && !isChatImage && channel) {
+      requestPayload = applyOpenAISpoofPayload(
+        requestPayload,
+        channel,
+        sessionId,
+      );
+    }
     const headers = channel
-      ? channelHeaders(channel)
+      ? channelHeaders(channel, { sessionId })
       : getHeaders(false, options.config.providerName);
 
     try {

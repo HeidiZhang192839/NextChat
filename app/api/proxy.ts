@@ -36,6 +36,43 @@ export async function handle(
       return true;
     }),
   );
+  const proxyHeaders = req.headers.get("x-proxy-headers");
+  if (proxyHeaders) {
+    try {
+      const overrides = JSON.parse(proxyHeaders);
+      const blocked = [
+        "host",
+        "connection",
+        "content-length",
+        "transfer-encoding",
+        "origin",
+        "referer",
+        "cookie",
+        "keep-alive",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailer",
+        "upgrade",
+        "x-proxy-headers",
+      ];
+      if (
+        overrides &&
+        typeof overrides === "object" &&
+        !Array.isArray(overrides)
+      ) {
+        for (const [key, value] of Object.entries(overrides)) {
+          if (!blocked.includes(key.toLowerCase()))
+            headers.set(key, String(value));
+        }
+      }
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid proxy headers" },
+        { status: 400 },
+      );
+    }
+  }
   // if dalle3 use openai api key
   const baseUrl = req.headers.get("x-base-url");
   if (baseUrl?.includes("api.openai.com")) {

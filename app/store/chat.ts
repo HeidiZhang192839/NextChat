@@ -39,6 +39,7 @@ import { estimateTokenLength } from "../utils/token";
 import { ModelConfig, ModelType, useAppConfig } from "./config";
 import { useAccessStore } from "./access";
 import { collectModelsWithDefaultModel } from "../utils/model";
+import { isPromptCacheEnabled } from "../utils/channel-spoof";
 import { findChannel } from "../utils/channel";
 import { createEmptyMask, Mask } from "./mask";
 import { CODE_EXECUTION_PLUGIN_ID, WEB_SEARCH_PLUGIN_ID } from "./plugin";
@@ -195,7 +196,9 @@ function fillTemplateWith(input: string, modelConfig: ModelConfig) {
     ServiceProvider: serviceProvider,
     cutoff,
     model: modelConfig.model,
-    time: new Date().toString(),
+    time: isPromptCacheEnabled(findChannel(modelConfig.providerName))
+      ? new Date().toISOString().slice(0, 10)
+      : new Date().toString(),
     lang: getLang(),
     input: input,
   };
