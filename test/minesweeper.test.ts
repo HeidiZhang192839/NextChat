@@ -1,22 +1,4 @@
-jest.mock("../app/locales", () => ({
-  __esModule: true,
-  default: {
-    Settings: {
-      Minesweeper: {
-        Mines: "Mines",
-        Time: "Time",
-        Restart: "Restart",
-        Dig: "Dig",
-        Flag: "Flag",
-        Won: "Won",
-        Lost: "Lost",
-        Hint: "Hint",
-      },
-      Interaction: { Type: { Minesweeper: "Minesweeper" } },
-    },
-  },
-}));
-
+import { jest } from "@jest/globals";
 import { createElement } from "react";
 import {
   act,
@@ -25,17 +7,52 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import {
-  Minesweeper,
-  MINESWEEPER_PRESETS,
-  createEmptyBoard,
-  placeMines,
-  revealCell,
-  chordCell,
-  toggleFlag,
-  checkWin,
-  CellState,
-} from "../app/components/minesweeper";
+import type { CellState } from "../app/components/minesweeper";
+
+const mockLocale = {
+  Settings: {
+    Minesweeper: {
+      Mines: "Mines",
+      Time: "Time",
+      Restart: "Restart",
+      Dig: "Dig",
+      Flag: "Flag",
+      Won: "Won",
+      Lost: "Lost",
+      Hint: "Hint",
+    },
+    Interaction: { Type: { Minesweeper: "Minesweeper" } },
+  },
+};
+
+jest.mock("../app/locales", () => ({
+  __esModule: true,
+  default: mockLocale,
+}));
+jest.unstable_mockModule("../app/locales", () => ({
+  default: mockLocale,
+}));
+
+let Minesweeper: typeof import("../app/components/minesweeper").Minesweeper;
+let MINESWEEPER_PRESETS: typeof import("../app/components/minesweeper").MINESWEEPER_PRESETS;
+let createEmptyBoard: typeof import("../app/components/minesweeper").createEmptyBoard;
+let placeMines: typeof import("../app/components/minesweeper").placeMines;
+let revealCell: typeof import("../app/components/minesweeper").revealCell;
+let chordCell: typeof import("../app/components/minesweeper").chordCell;
+let toggleFlag: typeof import("../app/components/minesweeper").toggleFlag;
+let checkWin: typeof import("../app/components/minesweeper").checkWin;
+
+beforeAll(async () => {
+  const mod = await import("../app/components/minesweeper");
+  Minesweeper = mod.Minesweeper;
+  MINESWEEPER_PRESETS = mod.MINESWEEPER_PRESETS;
+  createEmptyBoard = mod.createEmptyBoard;
+  placeMines = mod.placeMines;
+  revealCell = mod.revealCell;
+  chordCell = mod.chordCell;
+  toggleFlag = mod.toggleFlag;
+  checkWin = mod.checkWin;
+});
 
 function makeCustomBoard(
   mineCoords: Array<[number, number]>,
@@ -152,9 +169,10 @@ describe("minesweeper core logic", () => {
     expect(step3.revealedCount).toBe(7);
   });
 
-  test.each(Object.entries(MINESWEEPER_PRESETS))(
+  test.each(["easy", "medium", "hard"] as const)(
     "%s preserves flags placed before the first reveal and keeps corner clicks safe",
-    (_, { rows, cols, mines }) => {
+    (difficulty) => {
+      const { rows, cols, mines } = MINESWEEPER_PRESETS[difficulty];
       const empty = toggleFlag(createEmptyBoard(rows, cols), 0, 1).board;
       const placed = placeMines(empty, mines, 0, 0, () => 0.42);
       expect(placed.flat().filter((cell) => cell.mine)).toHaveLength(mines);
@@ -286,10 +304,14 @@ describe("minesweeper interaction", () => {
     jest.useFakeTimers();
     window.localStorage.clear();
     jest.spyOn(Math, "random").mockReturnValue(0.42);
-    global.ResizeObserver = jest.fn().mockImplementation((callback) => {
-      resize = callback;
-      return { observe: jest.fn(), disconnect: jest.fn() };
-    });
+    global.ResizeObserver = jest.fn((callback: ResizeObserverCallback) => {
+      resize = () => callback([], {} as ResizeObserver);
+      return {
+        observe: jest.fn(),
+        unobserve: jest.fn(),
+        disconnect: jest.fn(),
+      };
+    }) as unknown as typeof ResizeObserver;
   });
   afterEach(() => {
     cleanup();
