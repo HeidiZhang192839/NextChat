@@ -37,6 +37,7 @@ export async function handle(
     }),
   );
   const proxyHeaders = req.headers.get("x-proxy-headers");
+  if (req.headers.has("x-proxy-headers")) headers.delete("accept-language");
   if (proxyHeaders) {
     try {
       const overrides = JSON.parse(proxyHeaders);

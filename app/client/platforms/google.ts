@@ -36,6 +36,7 @@ import { channelHeaders, channelPath, findChannel } from "@/app/utils/channel";
 import {
   applyGoogleSpoofPayload,
   isPromptCacheEnabled,
+  shouldDisableStream,
 } from "@/app/utils/channel-spoof";
 
 export class GeminiProApi implements LLMApi {
@@ -239,7 +240,9 @@ export class GeminiProApi implements LLMApi {
 
     // images arrive whole as base64, so image models don't stream
     let shouldStream =
-      !!options.config.stream && !isChatImageModel(modelConfig.model);
+      !!options.config.stream &&
+      !isChatImageModel(modelConfig.model) &&
+      !shouldDisableStream(channel);
     const controller = new AbortController();
     options.onController?.(controller);
     try {

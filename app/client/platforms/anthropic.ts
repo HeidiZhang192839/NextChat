@@ -19,6 +19,7 @@ import { channelHeaders, channelPath, findChannel } from "@/app/utils/channel";
 import {
   applyAnthropicSpoofPayload,
   isPromptCacheEnabled,
+  shouldDisableStream,
 } from "@/app/utils/channel-spoof";
 
 export type MultiBlockContent = {
@@ -97,8 +98,6 @@ export class ClaudeApi implements LLMApi {
 
     const accessStore = useAccessStore.getState();
 
-    const shouldStream = !!options.config.stream;
-
     const modelConfig = {
       ...useAppConfig.getState().modelConfig,
       ...useChatStore.getState().currentSession().mask.modelConfig,
@@ -111,6 +110,8 @@ export class ClaudeApi implements LLMApi {
     const channel = findChannel(
       options.config.providerName ?? modelConfig.providerName,
     );
+    const shouldStream =
+      !!options.config.stream && !shouldDisableStream(channel);
     const optimizePayload =
       channel &&
       (isPromptCacheEnabled(channel) ||

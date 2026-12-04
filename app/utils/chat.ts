@@ -404,14 +404,20 @@ export function stream(
     requestPayload: any,
     tools: any,
   ) {
+    const sseHeaders = Object.fromEntries(
+      Object.entries(headers as Record<string, string>).filter(
+        ([key]) => key.toLowerCase() !== "accept",
+      ),
+    );
+    sseHeaders.accept = "text/event-stream";
     const chatPayload = {
       method: "POST",
       body: JSON.stringify({
         ...requestPayload,
-        tools: tools && tools.length ? tools : undefined,
+        ...(tools && tools.length > 0 ? { tools } : {}),
       }),
       signal: controller.signal,
-      headers,
+      headers: sseHeaders,
     };
     const requestTimeoutId = setTimeout(
       () => controller.abort(),
@@ -788,14 +794,20 @@ export function streamWithThink(
     requestPayload: any,
     tools: any,
   ) {
+    const sseHeaders = Object.fromEntries(
+      Object.entries(headers as Record<string, string>).filter(
+        ([key]) => key.toLowerCase() !== "accept",
+      ),
+    );
+    sseHeaders.accept = "text/event-stream";
     const chatPayload = {
       method: "POST",
       body: JSON.stringify({
         ...requestPayload,
-        tools: tools && tools.length ? tools : undefined,
+        ...(tools && tools.length > 0 ? { tools } : {}),
       }),
       signal: controller.signal,
-      headers,
+      headers: sseHeaders,
     };
     // thinking models may send nothing until they finish thinking
     const requestTimeoutId = setTimeout(

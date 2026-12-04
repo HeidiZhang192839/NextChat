@@ -8,6 +8,8 @@ import {
   applyGoogleSpoofPayload,
   applyOpenAISpoofPayload,
   getSpoofHeaders,
+  formatClaudeCodeUserId,
+  shouldDisableStream,
   isPromptCacheEnabled,
   parseCustomBody,
   parseCustomHeaders,
@@ -99,9 +101,11 @@ describe("presets and channel headers", () => {
     ).toEqual({
       "User-Agent": "antigravity/1.19.6 linux/amd64",
       "x-client-name": "antigravity",
-      "x-goog-api-client": "gl-node/20.18.0",
       "x-session-id": "session",
     });
+    expect(
+      getSpoofHeaders(channel({ spoofPreset: "antigravity" })),
+    ).not.toHaveProperty("x-goog-api-client");
     expect(
       getSpoofHeaders(channel({ spoofPreset: "antigravity", type: "google" })),
     ).toHaveProperty("x-goog-api-client");
@@ -207,6 +211,56 @@ describe("presets and channel headers", () => {
 });
 
 describe("payload helpers", () => {
+  test("Claude Code user IDs are deterministic and conform to the CLI format", () => {
+    for (const sessionId of ["s", "", "\u4f1a\u8bdd-123", "a".repeat(1000)]) {
+      const id = formatClaudeCodeUserId(sessionId);
+      expect(id).toMatch(
+        /^user_[0-9a-f]{64}_account__session_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(formatClaudeCodeUserId(sessionId)).toBe(id);
+    }
+    expect(formatClaudeCodeUserId("s")).not.toBe(
+      formatClaudeCodeUserId("other"),
+    );
+  });
+
+  test("only Antigravity disables streaming", () => {
+    expect(shouldDisableStream()).toBe(false);
+    for (const spoofPreset of [
+      undefined,
+      "none",
+      "custom",
+      "claude-code",
+      "antigravity",
+    ] as const) {
+      expect(shouldDisableStream(channel({ spoofPreset }))).toBe(
+        spoofPreset === "antigravity",
+      );
+    }
+  });
+
+  test.each([true, false])(
+    "custom body cannot override stream=%s",
+    (stream) => {
+      const c = channel({
+        spoofPreset: "custom",
+        enablePromptCache: false,
+        customBody: JSON.stringify({ stream: !stream, extra: "kept" }),
+      });
+      expect(applyOpenAISpoofPayload({ stream }, c)).toEqual({
+        stream,
+        extra: "kept",
+      });
+      expect(
+        applyAnthropicSpoofPayload({ messages: [], stream }, [], c),
+      ).toEqual({ messages: [], stream, extra: "kept" });
+      expect(applyOpenAISpoofPayload({}, c)).not.toHaveProperty("stream");
+      expect(
+        applyAnthropicSpoofPayload({ messages: [] }, [], c),
+      ).not.toHaveProperty("stream");
+    },
+  );
+
   test("OpenAI caches by session, preserves explicit keys, and applies body last", () => {
     const c = channel({ enablePromptCache: true });
     expect(applyOpenAISpoofPayload({}, c, "s")).toEqual({
@@ -283,7 +337,10 @@ describe("payload helpers", () => {
     expect(result.messages[0].content).toEqual([
       { type: "text", text: "hello", cache_control: { type: "ephemeral" } },
     ]);
-    expect(result.metadata).toEqual({ other: "value", user_id: "s" });
+    expect(result.metadata).toEqual({
+      other: "value",
+      user_id: formatClaudeCodeUserId("s"),
+    });
     expect(payload).toEqual({
       messages: [{ content: "hello" }],
       metadata: { other: "value" },
@@ -335,6 +392,7 @@ describe("payload helpers", () => {
       ),
     ).toEqual({
       messages: [{ content: "hi" }],
+      metadata: { user_id: formatClaudeCodeUserId("s") },
       system: [
         {
           type: "text",
@@ -525,6 +583,24 @@ describe("site proxy header unpacking", () => {
     expect(headers.has("x-base-url")).toBe(false);
   });
 
+  test.each([undefined, "en-GB"])(
+    "strips browser language and allows explicit override %s",
+    async (override) => {
+      const req = new NextRequest("https://site.test/api/proxy/v1/messages", {
+        headers: {
+          "X-Base-URL": "https://relay.test",
+          "Accept-Language": "zh-CN,zh;q=0.9",
+          "X-Proxy-Headers": JSON.stringify(
+            override ? { "Accept-Language": override } : {},
+          ),
+        },
+      });
+      await handle(req, { params: { path: ["v1", "messages"] } });
+      const headers = fetchMock.mock.calls[0][1]!.headers as Headers;
+      expect(headers.get("accept-language")).toBe(override ?? null);
+    },
+  );
+
   test("invalid JSON returns 400 before fetching", async () => {
     const req = new NextRequest("https://site.test/api/proxy/v1/messages", {
       headers: { "X-Proxy-Headers": "{" },
@@ -534,4 +610,77 @@ describe("site proxy header unpacking", () => {
     ).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+describe("SSE request construction", () => {
+  test.each(["stream", "streamWithThink"] as const)(
+    "%s preserves custom tools and sends only the SSE Accept header",
+    async (name) => {
+      const chat = await import("../app/utils/chat");
+      const originals = ["window", "document", "requestAnimationFrame"].map(
+        (key) =>
+          [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+      );
+      const fetchMock = jest
+        .fn<typeof fetch>()
+        .mockImplementation(
+          async () =>
+            new Response("ok", { headers: { "content-type": "text/plain" } }),
+        );
+      Object.assign(globalThis, {
+        window: {
+          fetch: fetchMock,
+          addEventListener() {},
+          removeEventListener() {},
+        },
+        document: { hidden: false },
+        requestAnimationFrame: (cb: () => void) => setTimeout(cb, 0),
+      });
+      try {
+        const customTools = [
+          { type: "function", function: { name: "custom" } },
+        ];
+        const pluginTools = [
+          { type: "function", function: { name: "plugin" } },
+        ];
+        for (const tools of [[], pluginTools]) {
+          const headers = {
+            Accept: "application/json",
+            ACCEPT: "text/plain",
+            accept: "*/*",
+            "X-Test": "kept",
+          };
+          await new Promise<void>((resolve, reject) =>
+            chat[name](
+              "/chat",
+              { messages: [], tools: customTools },
+              headers,
+              tools,
+              {},
+              new AbortController(),
+              () => undefined as never,
+              () => {},
+              { onFinish: () => resolve(), onError: reject },
+            ),
+          );
+          const init =
+            fetchMock.mock.calls[fetchMock.mock.calls.length - 1][1]!;
+          expect(JSON.parse(init.body as string).tools).toEqual(
+            tools.length ? pluginTools : customTools,
+          );
+          expect(init.headers).toEqual({
+            accept: "text/event-stream",
+            "X-Test": "kept",
+          });
+          expect(headers.Accept).toBe("application/json");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      } finally {
+        for (const [key, descriptor] of originals) {
+          if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+          else Reflect.deleteProperty(globalThis, key);
+        }
+      }
+    },
+  );
 });

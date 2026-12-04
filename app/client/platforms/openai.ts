@@ -1,5 +1,8 @@
 "use client";
-import { applyOpenAISpoofPayload } from "@/app/utils/channel-spoof";
+import {
+  applyOpenAISpoofPayload,
+  shouldDisableStream,
+} from "@/app/utils/channel-spoof";
 // azure and openai, using same models. so using same LLMApi.
 import {
   ApiPath,
@@ -252,6 +255,13 @@ export class ChatGPTApi implements LLMApi {
 
     const isImageApi = isImageApiModel(options.config.model);
     const isChatImage = isChatImageModel(options.config.model);
+    const channel = findChannel(modelConfig.providerName);
+    // Images arrive whole as base64, so image models do not stream.
+    const shouldStream =
+      !isImageApi &&
+      !isChatImage &&
+      !!options.config.stream &&
+      !shouldDisableStream(channel);
     const isO1OrO3 =
       options.config.model.startsWith("o1") ||
       options.config.model.startsWith("o3") ||
@@ -286,7 +296,7 @@ export class ChatGPTApi implements LLMApi {
       // O1 not support image, tools (plugin in ChatGPTNextWeb) and system, stream, logprobs, temperature, top_p, n, presence_penalty, frequency_penalty yet.
       requestPayload = {
         messages,
-        stream: options.config.stream,
+        stream: shouldStream,
         model: modelConfig.model,
         temperature: !isO1OrO3 ? modelConfig.temperature : 1,
         presence_penalty: !isO1OrO3 ? modelConfig.presence_penalty : 0,
@@ -322,12 +332,9 @@ export class ChatGPTApi implements LLMApi {
 
     console.log("[Request] openai payload: ", requestPayload);
 
-    // images arrive whole as base64, so image models don't stream
-    const shouldStream = !isImageApi && !isChatImage && !!options.config.stream;
     const controller = new AbortController();
     options.onController?.(controller);
 
-    const channel = findChannel(modelConfig.providerName);
     const sessionId = useChatStore.getState().currentSession().id;
     if (!isImageApi && !isChatImage && channel) {
       requestPayload = applyOpenAISpoofPayload(

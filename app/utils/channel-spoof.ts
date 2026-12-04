@@ -1,4 +1,23 @@
+import md5 from "spark-md5";
 import type { Channel } from "../store/config";
+
+export function shouldDisableStream(channel?: Channel): boolean {
+  return channel?.spoofPreset === "antigravity";
+}
+
+export function formatClaudeCodeUserId(sessionId: string): string {
+  // Domain-separated hashes provide stable identifiers in browsers and Node.
+  const user =
+    md5.hash(`claude-code:user:0:${sessionId}`) +
+    md5.hash(`claude-code:user:1:${sessionId}`);
+  const hex = md5.hash(`claude-code:session:${sessionId}`);
+  const variant = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
+  const uuid = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(
+    13,
+    16,
+  )}-${variant}${hex.slice(17, 20)}-${hex.slice(20)}`;
+  return `user_${user}_account__session_${uuid}`;
+}
 
 export function isPromptCacheEnabled(channel?: Channel): boolean {
   return typeof channel?.enablePromptCache === "boolean"
@@ -81,7 +100,7 @@ export function getSpoofHeaders(
       "User-Agent": "antigravity/1.19.6 linux/amd64",
       "x-client-name": "antigravity",
     });
-    if (!channel.type || channel.type === "google") {
+    if (channel.type === "google") {
       headers["x-goog-api-client"] = "gl-node/20.18.0";
     }
     if (sessionId) headers["x-session-id"] = sessionId;
@@ -130,10 +149,12 @@ export function applyOpenAISpoofPayload<T extends object>(
   ) {
     result.prompt_cache_key = sessionId;
   }
-  return Object.assign(
-    result,
-    readCustomField(channel, "customBody", parseCustomBody),
+  const { stream, ...customBody } = readCustomField(
+    channel,
+    "customBody",
+    parseCustomBody,
   );
+  return Object.assign(result, customBody);
 }
 
 export function applyGoogleSpoofPayload<T extends object>(
@@ -194,12 +215,24 @@ export function applyAnthropicSpoofPayload<T extends AnthropicPayload>(
               i === blocks.length - 1 ? { ...block, cache_control } : block,
             );
     }
-    if (sessionId && result.metadata?.user_id === undefined) {
-      result.metadata = { ...result.metadata, user_id: sessionId };
-    }
   }
-  return Object.assign(
-    result,
-    readCustomField(channel, "customBody", parseCustomBody),
+  if (
+    sessionId &&
+    result.metadata?.user_id === undefined &&
+    (channel.spoofPreset === "claude-code" || isPromptCacheEnabled(channel))
+  ) {
+    result.metadata = {
+      ...result.metadata,
+      user_id:
+        channel.spoofPreset === "claude-code"
+          ? formatClaudeCodeUserId(sessionId)
+          : sessionId,
+    };
+  }
+  const { stream, ...customBody } = readCustomField(
+    channel,
+    "customBody",
+    parseCustomBody,
   );
+  return Object.assign(result, customBody);
 }
