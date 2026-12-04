@@ -13,6 +13,7 @@ import {
 import { prettyObject } from "./format";
 import { fetch as tauriFetch } from "./stream";
 import { ApiPageError, checkApiResponse } from "./api-page";
+import { isMobileDevice } from "./cloud/gdrive";
 
 const MAX_CONTINUATIONS = 3;
 export const CONTINUE_PROMPT =
@@ -91,6 +92,20 @@ export function readFileAsDataUrl(file: Blob): Promise<string> {
   });
 }
 
+function imageToDataUrl(file: Blob): Promise<string> {
+  if (isMobileDevice()) {
+    return compressImage(file, 256 * 1024);
+  }
+  if (/heic|heif/i.test(file.type)) {
+    const heic2any = require("heic2any");
+    return heic2any({ blob: file, toType: "image/jpeg" }).then(
+      (blob: Blob | Blob[]) =>
+        readFileAsDataUrl(Array.isArray(blob) ? blob[0] : blob),
+    );
+  }
+  return readFileAsDataUrl(file);
+}
+
 // file parts are dropped unless keepFiles, so models without pdf support never see them
 export async function preProcessImageContentBase(
   content: RequestMessage["content"],
@@ -155,8 +170,7 @@ export function cacheImageToBase64Image(imageUrl: string) {
       })
         .then((res) => res.blob())
         .then(
-          async (blob) =>
-            (imageCaches[imageUrl] = await compressImage(blob, 256 * 1024)),
+          async (blob) => (imageCaches[imageUrl] = await imageToDataUrl(blob)),
         ); // compressImage
     }
     return Promise.resolve(imageCaches[imageUrl]);
@@ -176,8 +190,8 @@ export function base64Image2Blob(base64Data: string, contentType: string) {
 
 export function uploadImage(file: Blob): Promise<string> {
   if (!window._SW_ENABLED) {
-    // if serviceWorker register error, using compressImage
-    return compressImage(file, 256 * 1024);
+    // if serviceWorker register error, use the device-appropriate image handling
+    return imageToDataUrl(file);
   }
   const body = new FormData();
   body.append("file", file);
