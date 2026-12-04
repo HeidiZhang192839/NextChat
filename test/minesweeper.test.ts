@@ -25,11 +25,11 @@ const mockLocale = {
   },
 };
 
-jest.mock("../app/locales", () => ({
+jest.mock("@/app/locales", () => ({
   __esModule: true,
   default: mockLocale,
 }));
-jest.unstable_mockModule("../app/locales", () => ({
+jest.unstable_mockModule("@/app/locales", () => ({
   default: mockLocale,
 }));
 
