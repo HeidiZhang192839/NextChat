@@ -84,6 +84,9 @@ export enum Theme {
   Light = "light",
 }
 
+export type InteractionType = "water" | "bubble";
+export type InteractionMode = "always" | "waiting";
+
 const config = getClientConfig();
 
 export const DEFAULT_CONFIG = {
@@ -95,6 +98,10 @@ export const DEFAULT_CONFIG = {
   fontFamily: "",
   theme: Theme.Auto as Theme,
   backgroundImage: "",
+  enableInteraction: true,
+  interactionType: "water" as InteractionType,
+  interactionMode: "always" as InteractionMode,
+  gyroBallsMuted: false,
   tightBorder: !!config?.isApp,
   sendPreviewBubble: true,
   enableAutoGenerateTitle: true,

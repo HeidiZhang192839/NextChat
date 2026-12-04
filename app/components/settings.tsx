@@ -1124,10 +1124,26 @@ export function Settings() {
                 <div
                   className={styles["bg-preview-thumb"]}
                   style={{ backgroundImage: `url(${config.backgroundImage})` }}
-                />
+                >
+                  <button
+                    type="button"
+                    className={styles["bg-preview-remove"]}
+                    title={Locale.Settings.Background.Clear}
+                    aria-label={Locale.Settings.Background.Clear}
+                    onClick={() => {
+                      updateConfig((config) => {
+                        config.backgroundImage = "";
+                      });
+                      showToast(Locale.Settings.Background.Cleared);
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
               )}
               <IconButton
                 icon={<UploadIcon />}
+                bordered
                 text={
                   config.backgroundImage
                     ? Locale.Settings.Background.Change
@@ -1138,16 +1154,86 @@ export function Settings() {
               {config.backgroundImage && (
                 <IconButton
                   icon={<ClearIcon />}
+                  type="danger"
+                  bordered
                   text={Locale.Settings.Background.Clear}
-                  onClick={() =>
+                  onClick={() => {
                     updateConfig((config) => {
                       config.backgroundImage = "";
-                    })
-                  }
+                    });
+                    showToast(Locale.Settings.Background.Cleared);
+                  }}
                 />
               )}
             </div>
           </ListItem>
+
+          <ListItem
+            title={Locale.Settings.Interaction.Enable.Title}
+            subTitle={Locale.Settings.Interaction.Enable.SubTitle}
+          >
+            <input
+              aria-label={Locale.Settings.Interaction.Enable.Title}
+              type="checkbox"
+              checked={config.enableInteraction !== false}
+              onChange={(e) =>
+                updateConfig(
+                  (config) =>
+                    (config.enableInteraction = e.currentTarget.checked),
+                )
+              }
+            ></input>
+          </ListItem>
+
+          {config.enableInteraction !== false && (
+            <>
+              <ListItem
+                title={Locale.Settings.Interaction.Type.Title}
+                subTitle={Locale.Settings.Interaction.Type.SubTitle}
+              >
+                <Select
+                  aria-label={Locale.Settings.Interaction.Type.Title}
+                  value={config.interactionType ?? "water"}
+                  onChange={(e) => {
+                    updateConfig(
+                      (config) =>
+                        (config.interactionType = e.target.value as any),
+                    );
+                  }}
+                >
+                  <option value="water">
+                    {Locale.Settings.Interaction.Type.Water}
+                  </option>
+                  <option value="bubble">
+                    {Locale.Settings.Interaction.Type.Bubble}
+                  </option>
+                </Select>
+              </ListItem>
+
+              <ListItem
+                title={Locale.Settings.Interaction.Mode.Title}
+                subTitle={Locale.Settings.Interaction.Mode.SubTitle}
+              >
+                <Select
+                  aria-label={Locale.Settings.Interaction.Mode.Title}
+                  value={config.interactionMode ?? "always"}
+                  onChange={(e) => {
+                    updateConfig(
+                      (config) =>
+                        (config.interactionMode = e.target.value as any),
+                    );
+                  }}
+                >
+                  <option value="always">
+                    {Locale.Settings.Interaction.Mode.Always}
+                  </option>
+                  <option value="waiting">
+                    {Locale.Settings.Interaction.Mode.Waiting}
+                  </option>
+                </Select>
+              </ListItem>
+            </>
+          )}
 
           <ListItem title={Locale.Settings.Lang.Name}>
             <Select

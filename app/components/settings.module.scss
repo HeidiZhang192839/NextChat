@@ -41,14 +41,40 @@
 }
 
 .bg-preview-thumb {
-  width: 48px;
-  height: 32px;
+  position: relative;
+  width: 52px;
+  height: 36px;
   border-radius: 8px;
   background-size: cover;
   background-position: center;
   border: 1px solid var(--glass-border);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
   flex-shrink: 0;
+}
+
+.bg-preview-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    background: var(--danger);
+    transform: scale(1.1);
+  }
 }
 
 .edit-prompt-modal {

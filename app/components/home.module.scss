@@ -181,6 +181,14 @@
   display: flex;
   flex-direction: column;
   background-color: var(--white);
+  position: relative;
+}
+
+.window-content-gyro {
+  > *:not(canvas) {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .mobile {

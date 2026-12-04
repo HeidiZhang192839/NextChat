@@ -137,6 +137,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from "../utils/ms_edge_tts";
 import { isEmpty } from "lodash-es";
 import { getModelProvider } from "../utils/model";
 import { RealtimeChat } from "@/app/components/realtime-chat";
+import { WaitingInteractionOverlay } from "./bubble-wrap";
 import clsx from "clsx";
 import { getAvailableClientsCount, isMcpEnabled } from "../mcp/actions";
 
@@ -1935,6 +1936,43 @@ function _Chat() {
   }, [messages, chatStore, navigate, session]);
 
   const [showChatSidePanel, setShowChatSidePanel] = useState(false);
+  const [dismissedBubbleWrapId, setDismissedBubbleWrapId] = useState<
+    string | null
+  >(null);
+  const lastSessionMsg = session.messages[session.messages.length - 1];
+  const isStreamingAssistant =
+    lastSessionMsg?.role === "assistant" && Boolean(lastSessionMsg.streaming);
+  const rawStreamingText = isStreamingAssistant
+    ? getMessageTextContent(lastSessionMsg)
+    : "";
+  const hasStreamingAnswer =
+    withoutThinking(rawStreamingText).length > 0 ||
+    Boolean(
+      lastSessionMsg?.tools?.some(
+        (t) => !t.inThinking && (t.images?.length || t.html?.length),
+      ),
+    );
+  const isBubbleWrapThinking =
+    isStreamingAssistant &&
+    rawStreamingText.startsWith("> ") &&
+    !hasStreamingAnswer;
+  const showWaitingInteraction =
+    config.enableInteraction !== false &&
+    config.interactionMode === "waiting" &&
+    isStreamingAssistant &&
+    !hasStreamingAnswer &&
+    dismissedBubbleWrapId !== lastSessionMsg.id;
+  const isDarkTheme =
+    config.theme === Theme.Dark ||
+    (config.theme === Theme.Auto &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const dismissBubbleWrap = useCallback(() => {
+    if (lastSessionMsg?.id) {
+      setDismissedBubbleWrapId(lastSessionMsg.id);
+    }
+  }, [lastSessionMsg?.id]);
+
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const dragCounterRef = useRef(0);
 
@@ -2054,6 +2092,76 @@ function _Chat() {
                   label: Locale.Chat.EditMessage.Title,
                   icon: <RenameIcon />,
                   onClick: () => setIsEditingMessage(true),
+                },
+                {
+                  key: "toggle-gyro-balls",
+                  label:
+                    config.enableInteraction !== false
+                      ? Locale.Chat.Actions.HideGyroBalls
+                      : Locale.Chat.Actions.ShowGyroBalls,
+                  icon: (
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                      {config.enableInteraction !== false && (
+                        <line x1="3" y1="3" x2="21" y2="21" />
+                      )}
+                    </svg>
+                  ),
+                  onClick: () => {
+                    config.update((c) => {
+                      c.enableInteraction = c.enableInteraction === false;
+                    });
+                  },
+                },
+                {
+                  key: "toggle-gyro-sound",
+                  label: config.gyroBallsMuted
+                    ? Locale.Chat.Actions.UnmuteGyroBalls
+                    : Locale.Chat.Actions.MuteGyroBalls,
+                  icon: config.gyroBallsMuted ? (
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                      <line x1="23" y1="9" x2="17" y2="15" />
+                      <line x1="17" y1="9" x2="23" y2="15" />
+                    </svg>
+                  ),
+                  onClick: () => {
+                    config.update((c) => {
+                      c.gyroBallsMuted = !c.gyroBallsMuted;
+                    });
+                  },
                 },
               ]}
             />
@@ -2601,6 +2709,15 @@ function _Chat() {
       {showShortcutKeyModal && (
         <ShortcutKeyModal onClose={() => setShowShortcutKeyModal(false)} />
       )}
+
+      <WaitingInteractionOverlay
+        active={showWaitingInteraction}
+        type={config.interactionType ?? "water"}
+        isThinking={isBubbleWrapThinking}
+        dark={isDarkTheme}
+        muted={Boolean(config.gyroBallsMuted)}
+        onDismiss={dismissBubbleWrap}
+      />
     </>
   );
 }

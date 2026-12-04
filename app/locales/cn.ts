@@ -83,6 +83,10 @@ const cn = {
       RefreshToast: "已发送刷新标题请求",
       Speech: "朗读",
       StopSpeech: "停止",
+      HideGyroBalls: "隐藏水珠交互",
+      ShowGyroBalls: "显示水珠交互",
+      MuteGyroBalls: "水球静音",
+      UnmuteGyroBalls: "开启水球音效",
     },
     Commands: {
       new: "新建聊天",
@@ -245,9 +249,35 @@ const cn = {
       Title: "自定义背景",
       SubTitle: "上传本地图片作为聊天背景（自动压缩以节省空间）",
       Upload: "上传背景",
-      Change: "更换",
-      Clear: "清除",
+      Change: "更换图片",
+      Clear: "删除背景",
+      Cleared: "已删除背景，恢复默认",
       InvalidFile: "请选择有效的图片文件",
+    },
+    BubbleWrap: {
+      Waiting: "等待回复中…",
+      Thinking: "正在思考中…",
+      Popped: (n: number) => `已捏破 ${n} 个`,
+      Refill: "换一张",
+      Hide: "收起",
+    },
+    Interaction: {
+      Enable: {
+        Title: "趣味交互",
+        SubTitle: "开启水珠或泡泡纸物理交互效果",
+      },
+      Type: {
+        Title: "交互类型",
+        SubTitle: "选择喜欢的交互效果",
+        Water: "水珠",
+        Bubble: "泡泡纸",
+      },
+      Mode: {
+        Title: "显示模式",
+        SubTitle: "选择常驻背景显示，或仅在 AI 出字前全屏展开",
+        Always: "一直显示（背景）",
+        Waiting: "仅出字前全屏（等待/思考时）",
+      },
     },
     TightBorder: "无边框模式",
     SendPreviewBubble: {

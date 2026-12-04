@@ -31,6 +31,10 @@ import { initializeMcpSystem, isMcpEnabled } from "../mcp/actions";
 import { useModelCapsTesting } from "../utils/model-caps";
 import { showApiPageError } from "./api-page-modal";
 import { LiquidGlassFilter } from "./liquid-glass-filter";
+import { GyroBalls } from "./gyro-balls";
+import { BubbleWrapBackground } from "./bubble-wrap";
+import { installButtonSoundListener } from "../utils/ui-sound";
+import type { InteractionType } from "../store/config";
 
 export function Loading(props: { noLogo?: boolean }) {
   return (
@@ -152,9 +156,25 @@ const loadAsyncGoogleFont = () => {
   document.head.appendChild(linkEl);
 };
 
-export function WindowContent(props: { children: React.ReactNode }) {
+export function WindowContent(props: {
+  children: React.ReactNode;
+  backgroundInteraction?: InteractionType | null;
+  gyroBallsMuted?: boolean;
+  dark?: boolean;
+}) {
   return (
-    <div className={styles["window-content"]} id={SlotID.AppBody}>
+    <div
+      className={clsx(styles["window-content"], {
+        [styles["window-content-gyro"]]: Boolean(props.backgroundInteraction),
+      })}
+      id={SlotID.AppBody}
+    >
+      {props.backgroundInteraction === "water" && (
+        <GyroBalls muted={props.gyroBallsMuted} dark={props.dark} />
+      )}
+      {props.backgroundInteraction === "bubble" && (
+        <BubbleWrapBackground dark={props.dark} />
+      )}
       {props?.children}
     </div>
   );
@@ -172,6 +192,25 @@ function Screen() {
 
   const isMobileScreen = useMobileScreen();
   const shouldTightBorder = true;
+  const [prefersDark, setPrefersDark] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    setPrefersDark(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersDark(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const hasCustomBg = Boolean(config.backgroundImage);
+  const isDarkMode =
+    config.theme === "dark" || (config.theme === "auto" && prefersDark);
+  const backgroundInteraction: InteractionType | null =
+    !hasCustomBg &&
+    config.enableInteraction !== false &&
+    (config.interactionMode ?? "always") === "always"
+      ? config.interactionType ?? "water"
+      : null;
 
   useModelCapsTesting();
 
@@ -203,7 +242,11 @@ function Screen() {
             [styles["sidebar-show"]]: isHome,
           })}
         />
-        <WindowContent>
+        <WindowContent
+          backgroundInteraction={backgroundInteraction}
+          gyroBallsMuted={Boolean(config.gyroBallsMuted)}
+          dark={isDarkMode}
+        >
           <Routes>
             <Route path={Path.Home} element={<Chat />} />
             <Route path={Path.NewChat} element={<NewChat />} />
@@ -218,8 +261,6 @@ function Screen() {
       </>
     );
   };
-
-  const hasCustomBg = Boolean(config.backgroundImage);
 
   return (
     <div
@@ -263,6 +304,10 @@ export function Home() {
   useSwitchTheme();
   useLoadData();
   useHtmlLang();
+
+  useEffect(() => {
+    return installButtonSoundListener();
+  }, []);
 
   useEffect(() => {
     console.log("[Config] got config from build time", getClientConfig());

@@ -86,6 +86,10 @@ const en: LocaleType = {
       RefreshToast: "Title refresh request sent",
       Speech: "Play",
       StopSpeech: "Stop",
+      HideGyroBalls: "Hide Water Droplets",
+      ShowGyroBalls: "Show Water Droplets",
+      MuteGyroBalls: "Mute Water Sound",
+      UnmuteGyroBalls: "Unmute Water Sound",
     },
     Commands: {
       new: "Start a new chat",
@@ -250,8 +254,35 @@ const en: LocaleType = {
       SubTitle: "Upload a local image as the chat background",
       Upload: "Upload",
       Change: "Change",
-      Clear: "Clear",
+      Clear: "Remove",
+      Cleared: "Background removed",
       InvalidFile: "Please select a valid image file",
+    },
+    BubbleWrap: {
+      Waiting: "Waiting for reply...",
+      Thinking: "Thinking...",
+      Popped: (n: number) => `${n} popped`,
+      Refill: "New Sheet",
+      Hide: "Hide",
+    },
+    Interaction: {
+      Enable: {
+        Title: "Interactive Effects",
+        SubTitle: "Enable water droplets or bubble wrap interaction",
+      },
+      Type: {
+        Title: "Interaction Type",
+        SubTitle: "Choose which interactive effect to use",
+        Water: "Water Droplets",
+        Bubble: "Bubble Wrap",
+      },
+      Mode: {
+        Title: "Display Mode",
+        SubTitle:
+          "Show continuously in background or full-screen while waiting/thinking",
+        Always: "Always On (Background)",
+        Waiting: "Before Reply Text Only (Full-Screen)",
+      },
     },
     TightBorder: "Tight Border",
     SendPreviewBubble: {
