@@ -25,12 +25,20 @@ const mockLocale = {
   },
 };
 
+const styleProxy = new Proxy(
+  {},
+  { get: (_, prop) => (typeof prop === "string" ? prop : undefined) },
+);
+
 jest.mock("@/app/locales", () => ({
   __esModule: true,
   default: mockLocale,
 }));
 jest.unstable_mockModule("@/app/locales", () => ({
   default: mockLocale,
+}));
+jest.unstable_mockModule("@/app/components/minesweeper.module.scss", () => ({
+  default: styleProxy,
 }));
 
 let Minesweeper: typeof import("../app/components/minesweeper").Minesweeper;
