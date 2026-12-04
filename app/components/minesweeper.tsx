@@ -393,6 +393,198 @@ function vibrate(pattern: number | number[]) {
   }
 }
 
+type FaceMood = "idle" | "tense" | "won" | "lost";
+
+function MineIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2M3.4 3.4l1.6 1.6M11 11l1.6 1.6M12.6 3.4L11 5M5 11l-1.6 1.6"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <circle cx="8" cy="8" r="3.6" fill="currentColor" />
+      <circle cx="6.8" cy="6.8" r="1" fill="var(--mine-glint, #fff)" />
+    </svg>
+  );
+}
+
+function FlagIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M4.5 2.5v11"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path d="M5.2 2.8L12.8 5.8L5.2 8.8V2.8Z" fill="var(--flag-color)" />
+      <path
+        d="M3 13.5h4.2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function WrongFlagIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M4 4l8 8M12 4l-8 8"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ClockIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M8 5.5v3l2 1.2M6.5 1.8h3"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function DigIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        x="2.5"
+        y="2.5"
+        width="11"
+        height="11"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}
+
+function FaceIcon({ mood }: { mood: FaceMood }) {
+  return (
+    <svg
+      className={styles["face-icon"]}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.5" />
+      {mood === "won" ? (
+        <>
+          <rect
+            x="5.2"
+            y="7"
+            width="4"
+            height="2.6"
+            rx="0.8"
+            fill="currentColor"
+          />
+          <rect
+            x="10.8"
+            y="7"
+            width="4"
+            height="2.6"
+            rx="0.8"
+            fill="currentColor"
+          />
+          <path
+            d="M9.2 7.8h1.6M7 12.6c.8 1.2 1.8 1.7 3 1.7s2.2-.5 3-1.7"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </>
+      ) : mood === "lost" ? (
+        <>
+          <path
+            d="M6.4 7.2l2 2M8.4 7.2l-2 2M11.6 7.2l2 2M13.6 7.2l-2 2"
+            stroke="currentColor"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+          <path
+            d="M7.2 13.8c.8-1 1.7-1.4 2.8-1.4s2 .4 2.8 1.4"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </>
+      ) : mood === "tense" ? (
+        <>
+          <circle cx="7.4" cy="8.2" r="1" fill="currentColor" />
+          <circle cx="12.6" cy="8.2" r="1" fill="currentColor" />
+          <circle
+            cx="10"
+            cy="13"
+            r="1.6"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+        </>
+      ) : (
+        <>
+          <circle cx="7.4" cy="8.2" r="1" fill="currentColor" />
+          <circle cx="12.6" cy="8.2" r="1" fill="currentColor" />
+          <path
+            d="M7.2 12.4c.8 1 1.7 1.5 2.8 1.5s2-.5 2.8-1.5"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function formatCounter(value: number): string {
+  const clamped = Math.max(-99, Math.min(999, value));
+  if (clamped < 0) {
+    return `-${String(Math.abs(clamped)).padStart(2, "0")}`;
+  }
+  return String(clamped).padStart(3, "0");
+}
+
 export function Minesweeper(props: {
   dark?: boolean;
   muted?: boolean;
@@ -685,14 +877,14 @@ export function Minesweeper(props: {
     applyFlag(r, c);
   };
 
-  const faceEmoji =
+  const faceMood: FaceMood =
     status === "won"
-      ? "😎"
+      ? "won"
       : status === "lost"
-      ? "😵"
+      ? "lost"
       : pressedCell
-      ? "😮"
-      : "🙂";
+      ? "tense"
+      : "idle";
 
   const bannerText =
     status === "won"
@@ -716,26 +908,34 @@ export function Minesweeper(props: {
             className={styles.stat}
             aria-label={Locale.Settings.Minesweeper.Mines}
           >
-            <span aria-hidden="true">💣</span>
-            <span>{remainingMines}</span>
+            <MineIcon className={styles["stat-icon"]} />
+            <span className={styles["stat-value"]}>
+              {formatCounter(remainingMines)}
+            </span>
           </div>
 
           <button
             type="button"
-            className={styles["face-btn"]}
+            className={clsx(styles["face-btn"], {
+              [styles["face-won"]]: faceMood === "won",
+              [styles["face-lost"]]: faceMood === "lost",
+            })}
+            data-mood={faceMood}
             onClick={() => resetGame(difficulty)}
             title={Locale.Settings.Minesweeper.Restart}
             aria-label={Locale.Settings.Minesweeper.Restart}
           >
-            {faceEmoji}
+            <FaceIcon mood={faceMood} />
           </button>
 
           <div
             className={styles.stat}
             aria-label={Locale.Settings.Minesweeper.Time}
           >
-            <span aria-hidden="true">⏱</span>
-            <span>{String(seconds).padStart(3, "0")}</span>
+            <ClockIcon className={styles["stat-icon"]} />
+            <span className={styles["stat-value"]}>
+              {formatCounter(seconds)}
+            </span>
           </div>
         </div>
 
@@ -769,7 +969,8 @@ export function Minesweeper(props: {
               })}
               onClick={() => setTool("dig")}
             >
-              ⛏ {Locale.Settings.Minesweeper.Dig}
+              <DigIcon className={styles["seg-icon"]} />
+              <span>{Locale.Settings.Minesweeper.Dig}</span>
             </button>
             <button
               type="button"
@@ -778,7 +979,8 @@ export function Minesweeper(props: {
               })}
               onClick={() => setTool("flag")}
             >
-              🚩 {Locale.Settings.Minesweeper.Flag}
+              <FlagIcon className={styles["seg-icon"]} />
+              <span>{Locale.Settings.Minesweeper.Flag}</span>
             </button>
           </div>
         </div>
@@ -812,12 +1014,16 @@ export function Minesweeper(props: {
                   : undefined;
 
               let content: React.ReactNode = null;
+              let cellLabel: string | undefined;
               if (isWrongFlag) {
-                content = "✕";
+                content = <WrongFlagIcon className={styles["cell-icon"]} />;
+                cellLabel = `${Locale.Settings.Minesweeper.Flag} ✕`;
               } else if (cell.flagged) {
-                content = "🚩";
+                content = <FlagIcon className={styles["cell-icon"]} />;
+                cellLabel = Locale.Settings.Minesweeper.Flag;
               } else if (cell.revealed && cell.mine) {
-                content = "💣";
+                content = <MineIcon className={styles["cell-icon"]} />;
+                cellLabel = Locale.Settings.Minesweeper.Mines;
               } else if (cell.revealed && cell.adjacent > 0) {
                 content = cell.adjacent;
               }
@@ -826,6 +1032,8 @@ export function Minesweeper(props: {
                 <div
                   key={`${r}-${c}`}
                   role="gridcell"
+                  aria-label={cellLabel}
+                  data-flagged={cell.flagged ? "true" : undefined}
                   className={clsx(
                     styles.cell,
                     cell.revealed ? styles.revealed : styles.covered,

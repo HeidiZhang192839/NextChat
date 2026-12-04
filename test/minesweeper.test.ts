@@ -424,11 +424,11 @@ describe("minesweeper interaction", () => {
       mount();
       const cell = cells()[0];
       down(cell, pointerType);
-      expect(face()).toHaveTextContent("😮");
+      expect(face()).toHaveAttribute("data-mood", "tense");
       expect(cell).toHaveClass("pressed");
       up(cell, pointerType);
       expect(cell).toHaveClass("revealed");
-      expect(face()).toHaveTextContent("🙂");
+      expect(face()).toHaveAttribute("data-mood", "idle");
       // The compatibility click after pointerup must not turn a reveal into a chord/flag.
       fireEvent.click(cell, { detail: 1 });
       expect(cell).toHaveClass("revealed");
@@ -442,7 +442,7 @@ describe("minesweeper interaction", () => {
       const cell = cells()[0];
       down(cell, "touch");
       act(() => jest.advanceTimersByTime(320));
-      expect(cell).toHaveTextContent("🚩");
+      expect(cell).toHaveAttribute("data-flagged", "true");
       if (action === "leave") fireEvent.pointerLeave(cell);
       if (action === "cancel") fireEvent.pointerCancel(cell);
       if (action === "blur") fireEvent.blur(window);
@@ -454,11 +454,11 @@ describe("minesweeper interaction", () => {
           clientX: 30,
           clientY: 30,
         });
-      expect(face()).toHaveTextContent("🙂");
+      expect(face()).toHaveAttribute("data-mood", "idle");
       fireEvent.click(cell, { detail: 1 });
       tap(cells()[80], "touch");
       expect(cells()[80]).toHaveClass("revealed");
-      expect(cell).toHaveTextContent("🚩");
+      expect(cell).toHaveAttribute("data-flagged", "true");
     },
   );
 
@@ -481,10 +481,10 @@ describe("minesweeper interaction", () => {
         });
       act(() => jest.advanceTimersByTime(500));
       up(cell, "touch");
-      expect(cell).not.toHaveTextContent("🚩");
+      expect(cell).not.toHaveAttribute("data-flagged");
       expect(cell).toHaveClass("covered");
       expect(cell).not.toHaveClass("pressed");
-      expect(face()).toHaveTextContent("🙂");
+      expect(face()).toHaveAttribute("data-mood", "idle");
     },
   );
 
@@ -496,11 +496,11 @@ describe("minesweeper interaction", () => {
     fireEvent.contextMenu(cell);
     up(cell, "touch");
     fireEvent.click(cell, { detail: 1 });
-    expect(cell).toHaveTextContent("🚩");
+    expect(cell).toHaveAttribute("data-flagged", "true");
     down(cell, "touch");
     act(() => jest.advanceTimersByTime(320));
     up(cell, "touch");
-    expect(cell).not.toHaveTextContent("🚩");
+    expect(cell).not.toHaveAttribute("data-flagged");
     tap(cell, "touch");
     expect(cell).toHaveClass("revealed");
   });
@@ -553,19 +553,19 @@ describe("minesweeper interaction", () => {
       expect(neighbors.length).toBeGreaterThan(0);
       const number = cells()[index];
       down(number, pointerType, button);
-      expect(face()).toHaveTextContent("😮");
+      expect(face()).toHaveAttribute("data-mood", "tense");
       const preview = cells().filter((cell) =>
         cell.classList.contains("pressed"),
       );
       expect(preview).toEqual(neighbors.map((i) => cells()[i]));
       act(() => jest.advanceTimersByTime(500));
-      expect(number).not.toHaveTextContent("🚩");
+      expect(number).not.toHaveAttribute("data-flagged");
       up(number, pointerType, button);
       neighbors.forEach((i) => expect(cells()[i]).toHaveClass("revealed"));
       expect(cells().some((cell) => cell.classList.contains("pressed"))).toBe(
         false,
       );
-      expect(face()).not.toHaveTextContent("😮");
+      expect(face()).not.toHaveAttribute("data-mood", "tense");
     },
   );
 
@@ -583,13 +583,13 @@ describe("minesweeper interaction", () => {
     fireEvent.contextMenu(cells()[wrongFlag]);
     const mine = model.flat().findIndex((cell) => cell.mine);
     tap(cells()[mine]);
-    expect(face()).toHaveTextContent("😵");
+    expect(face()).toHaveAttribute("data-mood", "lost");
     expect(cells()[wrongFlag]).toHaveClass("wrong-flag");
     model.flat().forEach((cell, index) => {
       if (cell.mine) expect(cells()[index]).toHaveClass("revealed");
     });
     down(cells()[wrongFlag]);
-    expect(face()).toHaveTextContent("😵");
+    expect(face()).toHaveAttribute("data-mood", "lost");
   });
 
   test("a chord preview cancels cleanly and a flag-count mismatch opens nothing", () => {
@@ -603,7 +603,7 @@ describe("minesweeper interaction", () => {
     ).length;
     down(number);
     fireEvent.pointerLeave(number);
-    expect(face()).toHaveTextContent("🙂");
+    expect(face()).toHaveAttribute("data-mood", "idle");
     expect(cells().some((cell) => cell.classList.contains("pressed"))).toBe(
       false,
     );
@@ -618,16 +618,16 @@ describe("minesweeper interaction", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: /Flag/ }));
     tap(cells()[1]);
-    expect(cells()[1]).toHaveTextContent("🚩");
+    expect(cells()[1]).toHaveAttribute("data-flagged", "true");
     expect(cells()[0]).toHaveClass("covered");
     fireEvent.click(screen.getByRole("button", { name: /Dig/ }));
     down(cells()[1]);
-    expect(face()).toHaveTextContent("😮");
+    expect(face()).toHaveAttribute("data-mood", "tense");
     up(cells()[1]);
-    expect(cells()[1]).toHaveTextContent("🚩");
+    expect(cells()[1]).toHaveAttribute("data-flagged", "true");
     tap(cells()[0]);
     expect(cells()[0]).toHaveClass("revealed");
-    expect(cells()[1]).toHaveTextContent("🚩");
+    expect(cells()[1]).toHaveAttribute("data-flagged", "true");
     fireEvent.contextMenu(cells()[1]);
     const model = placeMines(createEmptyBoard(9, 9), 10, 0, 0, () => 0.42);
     const grid = cells();
@@ -635,13 +635,13 @@ describe("minesweeper interaction", () => {
       if (!cell.mine && grid[index].classList.contains("covered"))
         tap(grid[index]);
     });
-    expect(face()).toHaveTextContent("😎");
+    expect(face()).toHaveAttribute("data-mood", "won");
     const mine = cells()[model.flat().findIndex((cell) => cell.mine)];
-    expect(mine).toHaveTextContent("🚩");
+    expect(mine).toHaveAttribute("data-flagged", "true");
     down(mine);
-    expect(face()).toHaveTextContent("😎");
+    expect(face()).toHaveAttribute("data-mood", "won");
     up(mine);
-    expect(mine).toHaveTextContent("🚩");
+    expect(mine).toHaveAttribute("data-flagged", "true");
   });
 
   test("unmount clears a pending long-press timer", () => {
@@ -656,12 +656,14 @@ describe("minesweeper interaction", () => {
     mount();
     down(cells()[0], "touch");
     fireEvent.click(face());
-    expect(face()).toHaveTextContent("🙂");
+    expect(face()).toHaveAttribute("data-mood", "idle");
     down(cells()[0], "touch");
     fireEvent.click(screen.getByRole("button", { name: "16×16" }));
     act(() => jest.advanceTimersByTime(500));
     expect(cells()).toHaveLength(256);
-    expect(cells().some((cell) => cell.textContent === "🚩")).toBe(false);
-    expect(face()).toHaveTextContent("🙂");
+    expect(cells().some((cell) => cell.hasAttribute("data-flagged"))).toBe(
+      false,
+    );
+    expect(face()).toHaveAttribute("data-mood", "idle");
   });
 });
