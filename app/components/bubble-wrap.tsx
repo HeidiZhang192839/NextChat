@@ -109,38 +109,13 @@ class BubblePopAudio {
 
 const popAudio = new BubblePopAudio();
 
-// Real device haptic vibration: navigator.vibrate on Android + iOS 17.4+ Safari Taptic switch fallback
-let iosHapticLabel: HTMLLabelElement | null = null;
-function triggerPhoneHaptic() {
-  if (
-    typeof navigator !== "undefined" &&
-    typeof navigator.vibrate === "function"
-  ) {
-    try {
-      navigator.vibrate(18);
-      return;
-    } catch {}
+// Android vibrates on each pop. iOS 18+ uses the native label activation below.
+function triggerPhoneHaptic(iosHapticLabel?: HTMLLabelElement) {
+  if (typeof navigator.vibrate === "function") {
+    navigator.vibrate(18);
+  } else {
+    iosHapticLabel?.click();
   }
-  if (typeof document === "undefined") return;
-  try {
-    if (!iosHapticLabel) {
-      const label = document.createElement("label");
-      label.setAttribute("aria-hidden", "true");
-      label.style.position = "fixed";
-      label.style.opacity = "0";
-      label.style.pointerEvents = "none";
-      label.style.width = "0";
-      label.style.height = "0";
-      label.style.overflow = "hidden";
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.setAttribute("switch", "");
-      label.appendChild(input);
-      document.body.appendChild(label);
-      iosHapticLabel = label;
-    }
-    iosHapticLabel.click();
-  } catch {}
 }
 
 function createBubbleSheet(width: number, height: number): Bubble[] {
@@ -198,6 +173,7 @@ function BubbleWrapCanvas(props: {
   } = props;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hapticLabelRef = useRef<HTMLLabelElement | null>(null);
   const darkRef = useRef(dark);
   darkRef.current = dark;
   const onStatsRef = useRef(onStatsChange);
@@ -237,6 +213,44 @@ function BubbleWrapCanvas(props: {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const hapticLabel =
+      hapticLabelRef.current ?? document.createElement("label");
+    let hapticSwitch: HTMLInputElement | null = null;
+    if (typeof navigator.vibrate !== "function") {
+      const input = document.createElement("input");
+      if ("switch" in input) {
+        input.type = "checkbox";
+        input.setAttribute("switch", "");
+        input.setAttribute("aria-hidden", "true");
+        input.tabIndex = -1;
+        // Isolate the native switch from globals.scss's custom checkbox styles.
+        // Keep a renderer, but never place the switch itself under the finger.
+        input.style.cssText =
+          "all: initial; appearance: auto; position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; pointer-events: none;";
+        input.addEventListener("click", (e) => e.stopPropagation());
+        hapticLabel.appendChild(input);
+        hapticSwitch = input;
+        if (background) {
+          hapticLabel.setAttribute("aria-hidden", "true");
+          hapticLabel.style.cssText =
+            "position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none;";
+          document.body.appendChild(hapticLabel);
+        }
+      }
+    }
+
+    const hapticPointers = new Set<number>();
+    let pendingNativeHaptic = false;
+    const onHapticClick = (e: MouseEvent) => {
+      // Let a real tap activate the label's switch only after a successful pop.
+      // A JS .click() is not a replacement for this on iOS 26.5+.
+      if (!pendingNativeHaptic || !e.isTrusted) e.preventDefault();
+      pendingNativeHaptic = false;
+    };
+    if (hapticSwitch && !background) {
+      hapticLabel.addEventListener("click", onHapticClick);
+    }
+
     const resize = () => {
       const parent = canvas.parentElement;
       const width = background
@@ -271,7 +285,7 @@ function BubbleWrapCanvas(props: {
       const rect = canvas.getBoundingClientRect();
       const x = clientX - rect.left;
       const y = clientY - rect.top;
-      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return false;
 
       const bubbles = bubblesRef.current;
       let poppedNow = 0;
@@ -330,6 +344,7 @@ function BubbleWrapCanvas(props: {
           }, 460);
         }
       }
+      return poppedNow > 0;
     };
 
     const isBlockedTarget = (target: EventTarget | null) => {
@@ -340,27 +355,43 @@ function BubbleWrapCanvas(props: {
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (isBlockedTarget(e.target)) return;
+      pendingNativeHaptic = false;
       activePointersRef.current.add(e.pointerId);
       if (!background) {
         canvas.setPointerCapture?.(e.pointerId);
       }
-      popAt(e.clientX, e.clientY);
+      if (popAt(e.clientX, e.clientY)) hapticPointers.add(e.pointerId);
     };
 
     const onPointerMove = (e: PointerEvent) => {
       if (!activePointersRef.current.has(e.pointerId)) return;
-      popAt(e.clientX, e.clientY);
+      if (popAt(e.clientX, e.clientY)) hapticPointers.add(e.pointerId);
     };
 
     const onPointerUp = (e: PointerEvent) => {
       activePointersRef.current.delete(e.pointerId);
+      if (!hapticPointers.delete(e.pointerId) || !hapticSwitch) return;
+      if (background) {
+        // Best effort for older iOS: non-mouse pointerup has user activation.
+        // Newer iOS requires a real label tap, unavailable behind the chat UI.
+        triggerPhoneHaptic(hapticLabel);
+      } else {
+        // The ensuing trusted click bubbles from the canvas to its label.
+        pendingNativeHaptic = true;
+      }
+    };
+
+    const onPointerCancel = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
+      hapticPointers.delete(e.pointerId);
+      pendingNativeHaptic = false;
     };
 
     const target: EventTarget = background ? window : canvas;
     target.addEventListener("pointerdown", onPointerDown as EventListener);
     target.addEventListener("pointermove", onPointerMove as EventListener);
     window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
 
     let rafId = 0;
 
@@ -573,7 +604,11 @@ function BubbleWrapCanvas(props: {
       target.removeEventListener("pointerdown", onPointerDown as EventListener);
       target.removeEventListener("pointermove", onPointerMove as EventListener);
       window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+      activePointersRef.current.clear();
+      hapticLabel.removeEventListener("click", onHapticClick);
+      hapticSwitch?.remove();
+      if (background) hapticLabel.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [background]);
@@ -595,7 +630,11 @@ function BubbleWrapCanvas(props: {
     );
   }
 
-  return <canvas ref={canvasRef} className={styles.canvas} />;
+  return (
+    <label ref={hapticLabelRef} className={styles.canvas}>
+      <canvas ref={canvasRef} className={styles.canvas} />
+    </label>
+  );
 }
 
 export function BubbleWrapBackground(props: { dark?: boolean }) {
